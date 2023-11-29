@@ -31,10 +31,23 @@ class Request:
             self.post_body = post_body.decode('latin-1')
 
 
+class Response:
+    code: int
+    text: str
+    headers: dict
+
+    def __init__(self) -> None:
+        self.code = 200
+        self.headers = {
+            'Content-type': 'text/html'
+        }
+
+        with open(DEFAULT_PAGE_FILENAME, 'rb') as fi:
+            self.text = fi.read()
+
+
 class Dilepis(BaseHTTPRequestHandler):
     def __init__(self, *args):
-        with open(DEFAULT_PAGE_FILENAME, 'rb') as fi:
-            self.response = fi.read()
         super(Dilepis, self).__init__(*args)
 
     @staticmethod
@@ -46,23 +59,28 @@ class Dilepis(BaseHTTPRequestHandler):
         print(json.dumps(data))
         sys.stdout.flush()
 
-    def prepare_response_headers(self) -> None:
-        self.send_response(200)
-        self.send_header('Content-type', 'text/html')
+    def prepare_response_headers(self, custom_response: Response) -> None:
+        self.send_response(custom_response.code)
+        for hk, hv in custom_response.headers.items():
+            self.send_header(hk, hv)
         self.end_headers()
 
-    def process_request(self, request_type: str) -> bytes:
+    def process_request(self, request_type: str) -> Response:
         request = Request(self, request_type)
-        response_text = None
+        resp = Response()
         for detection in self.server.detector.scan(request):
-            # If multiple response_text are returned (unlikely) last one is returned
-            curr_response = detection.get('response_text', None)
-            if curr_response:
-                response_text = curr_response
+            # If multiple response_text are returned (unlikely), only last one is used
+            custom_text = detection.get('response_text', None)
+            if custom_text:
+                resp.text = custom_text
+
+            custom_code = detection.get('response_code', None)
+            if custom_code:
+                resp.code = custom_code
 
             self.publisher(detection)
 
-        return response_text
+        return resp
 
     # noinspection PyPep8Naming
     def do_HEAD(self):
@@ -72,16 +90,20 @@ class Dilepis(BaseHTTPRequestHandler):
     # noinspection PyPep8Naming
     def do_GET(self):
         custom_resp = self.process_request('GET')
-        self.prepare_response_headers()
-        response_text = custom_resp if custom_resp else self.response
-        self.wfile.write(response_text)
+        self.prepare_response_headers(custom_resp)
+        self.wfile.write(custom_resp.text)
 
     # noinspection PyPep8Naming
     def do_POST(self):
         custom_resp = self.process_request('POST')
-        self.prepare_response_headers()
-        response_text = custom_resp if custom_resp else self.response
-        self.wfile.write(response_text)
+        self.prepare_response_headers(custom_resp)
+        self.wfile.write(custom_resp.text)
+
+    # noinspection PyPep8Naming
+    def do_DELETE(self):
+        custom_resp = self.process_request('DELETE')
+        self.prepare_response_headers(custom_resp)
+        self.wfile.write(custom_resp.text)
 
 
 def main():

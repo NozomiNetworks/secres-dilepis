@@ -6,6 +6,8 @@ class Veredict(Enum):
     EXPLOITATION = 2
     LOGIN = 3
     UNKNOWN = 4
+    DISCARD = 5
+    ERROR = 6
 
 
 class Report:
@@ -13,8 +15,8 @@ class Report:
     command = None
     user = None
     password = None
-    response_code = 200
-    response_text: bytes
+    response_code: int = None
+    response_text: bytes = None
     text = None
     port = None
 
