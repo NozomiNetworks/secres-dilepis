@@ -1,0 +1,12 @@
+version: "3.7"
+services:
+  dilepis:
+    build: dilepis-image
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+      - "37215:37215"
+    volumes:
+      - /home/ubuntu/honeypot/logs:/dilepis/logs
+      #- ./logs:/dilepis/logs
