@@ -24,7 +24,7 @@ class Engine:
             # 'unknown' is always loaded
             if port is None or rule.port == port or rule_name == 'unknown':
                 # print(f' - Loading rule {rule_name}')
-                # 'Unknown' rule needs to knew the port where it's listening to
+                # 'Unknown' rule needs to know the port where it's listening to
                 if rule_name == 'unknown' and port is not None:
                     rule.port = port
                 self.rules[rule_name] = rule

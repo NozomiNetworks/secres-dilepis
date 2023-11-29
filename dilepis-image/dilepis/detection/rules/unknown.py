@@ -14,7 +14,12 @@ class Unknown(Rule):
     def parse_request(self, request: Request) -> Report:
 
         report = Report()
-        report.veredict = Veredict.UNKNOWN
+
+        if request.path in ('/favicon.ico', '/robots.txt'):
+            report.veredict = Veredict.DISCARD
+        else:
+            report.veredict = Veredict.UNKNOWN
+
         report.port = self.port
 
         return report
