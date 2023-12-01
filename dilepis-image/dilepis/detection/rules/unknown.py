@@ -3,7 +3,7 @@ from detection.rules.rule import Rule
 from detection.report import Report, Veredict
 
 DISCARDED_PATHS = [
-    '/favicon.ico', '/robots.txt', '.well-known/security.txt', 'sitemap.xml'
+    '/favicon.ico', '/robots.txt', '.well-known/security.txt', 'sitemap.xml', '.env'
 ]
 
 
