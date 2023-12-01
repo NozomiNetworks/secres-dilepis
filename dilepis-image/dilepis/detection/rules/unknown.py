@@ -2,6 +2,10 @@ from request import Request
 from detection.rules.rule import Rule
 from detection.report import Report, Veredict
 
+DISCARDED_PATHS = [
+    '/favicon.ico', '/robots.txt', '.well-known/security.txt', 'sitemap.xml'
+]
+
 
 class Unknown(Rule):
 
@@ -15,7 +19,7 @@ class Unknown(Rule):
 
         report = Report()
 
-        if request.path in ('/favicon.ico', '/robots.txt'):
+        if request.path in DISCARDED_PATHS:
             report.veredict = Veredict.DISCARD
         else:
             report.veredict = Veredict.UNKNOWN

@@ -20,7 +20,7 @@ class Cve_2022_22947(Rule):
             return
 
         # Exploit
-        if request.path.startswith('/actuator/gateway/routes/'):
+        if request.path.startswith('/actuator/gateway/routes'):
             if request.request_type == 'POST':
                 report.veredict = Veredict.EXPLOITATION
 
