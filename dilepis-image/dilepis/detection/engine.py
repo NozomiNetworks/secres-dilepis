@@ -1,6 +1,7 @@
 import ntpath
 import importlib
 from glob import glob
+from report import Veredict
 from request import Request
 
 
@@ -40,6 +41,8 @@ class Engine:
                     full_report.update(report.get_dict())
                     full_report.update(request.__dict__)
                     full_report['rule'] = rule_name
+                    if report.veredict == Veredict.EXPLOITATION:
+                        full_report['exploit'] = rule.title
                     if rule_name != 'unknown':
                         detections.append(full_report)
                     else:
