@@ -1,8 +1,8 @@
 import ntpath
 import importlib
 from glob import glob
-from report import Veredict
 from request import Request
+from detection.report import Veredict
 
 
 class Engine:
