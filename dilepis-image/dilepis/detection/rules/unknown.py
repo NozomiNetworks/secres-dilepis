@@ -10,6 +10,7 @@ DISCARDED_PATHS = [
 class Unknown(Rule):
 
     title = "Unknown HTTP/S request"
+    exploit_ref = None
     description = "Unknown request, maybe an un supported exploit"
     port = None
     https = None

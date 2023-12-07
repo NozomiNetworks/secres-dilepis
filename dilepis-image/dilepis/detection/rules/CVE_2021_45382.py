@@ -7,6 +7,7 @@ from detection.report import Report, Veredict
 class Cve_2021_45382(Rule):
 
     title = "CVE-2021-45382"
+    exploit_ref = "CVE-2021-45382"
     description = "CVE-2021-45382 remote command execution in DLINK devices"
     port = 80
     https = False

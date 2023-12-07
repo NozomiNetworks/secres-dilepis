@@ -12,6 +12,7 @@ CMD_RESPONSE = b'<html>BroadBand Device Webserver<body><pre>command not found<fo
 class Cve_2022_30023(Rule):
 
     title = "CVE-2022-30023"
+    exploit_ref = "CVE-2022-30023"
     description = "CVE-2022-30023 remote command execution in Tenda HG9 devices"
     port = 80
     https = False

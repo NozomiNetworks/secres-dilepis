@@ -8,6 +8,7 @@ from detection.report import Report, Veredict
 class Cve_2022_22947(Rule):
 
     title = "CVE-2022-22947"
+    exploit_ref = "CVE-2022-22947"
     description = "CVE-2022-22947 remote command execution in Spring Cloud Gateway"
     port = 80
     https = False

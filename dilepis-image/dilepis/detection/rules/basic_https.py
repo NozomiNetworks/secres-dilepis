@@ -6,6 +6,7 @@ from detection.report import Report, Veredict
 class Basic_https(Rule):
 
     title = "Basic HTTPS"
+    exploit_ref = None
     description = "Basic root request"
     port = 443
     https = True

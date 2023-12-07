@@ -7,6 +7,7 @@ from detection.report import Report, Veredict
 class Cve_2017_17215(Rule):
 
     title = "CVE-2017-17215"
+    exploit_ref = "CVE-2017-17215"
     description = "Huawey HG532 Series Router Remote Command Execution - CVE-2017-17215"
     port = 37215
     https = False
