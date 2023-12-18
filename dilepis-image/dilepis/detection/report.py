@@ -21,6 +21,6 @@ class Report:
     port = None
 
     def get_dict(self) -> dict:
-        ret_dict = self.__dict__
+        ret_dict = dict(self.__dict__)
         ret_dict['veredict'] = self.veredict.name
         return ret_dict
