@@ -20,12 +20,14 @@ class Cve_2023_25280(Rule):
             return
 
         # Exploit
-        if request.path == '/ping.ccp':
-            report.veredict = Veredict.EXPLOITATION
+        if request.path != '/ping.ccp':
+            return
 
-            command_matches = re.findall(r'ping_addr=(.*?)(?:&|$)', request.post_body)
-            if command_matches:
-                cmd_match = command_matches[0]
-                report.command = cmd_match
+        report.veredict = Veredict.EXPLOITATION
+
+        command_matches = re.findall(r'ping_addr=(.*?)(?:&|$)', request.post_body)
+        if command_matches:
+            cmd_match = command_matches[0]
+            report.command = cmd_match
 
         return report

@@ -20,9 +20,10 @@ class Cve_2022_30023(Rule):
 
     def parse_request(self, request: Request) -> Report:
 
-        report = Report()
         if request.request_type != 'POST':
             return
+
+        report = Report()
 
         # Login + Fingerprinting
         if request.path == '/boaform/admin/formLogin':
@@ -50,5 +51,8 @@ class Cve_2022_30023(Rule):
                 report.command = cmd_match
 
             report.response_text = CMD_RESPONSE
+
+        else:
+            return
 
         return report

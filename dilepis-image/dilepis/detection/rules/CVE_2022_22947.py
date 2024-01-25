@@ -16,9 +16,10 @@ class Cve_2022_22947(Rule):
 
     def parse_request(self, request: Request) -> Report:
 
-        report = Report()
         if request.request_type not in ('GET', 'POST', 'DELETE'):
             return
+
+        report = Report()
 
         # Exploit
         if request.path.startswith('/actuator/gateway/routes'):
@@ -49,7 +50,10 @@ class Cve_2022_22947(Rule):
             elif request.request_type == 'DELETE':
                 report.veredict = Veredict.DISCARD
 
-        if request.path.startswith('/actuator/gateway/refresh'):
+        elif request.path.startswith('/actuator/gateway/refresh'):
             report.veredict = Veredict.DISCARD
+
+        else:
+            return
 
         return report
