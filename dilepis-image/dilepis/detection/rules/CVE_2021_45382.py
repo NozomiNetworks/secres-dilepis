@@ -15,18 +15,20 @@ class Cve_2021_45382(Rule):
 
     def parse_request(self, request: Request) -> Report:
 
-        report = Report()
         if request.request_type != 'POST':
             return
 
         # Exploit
-        if request.path == '/ddns_check.ccp':
-            report.veredict = Veredict.EXPLOITATION
+        if request.path != '/ddns_check.ccp':
+            return
 
-            command_matches = re.findall(r'ddnsHostName=(.*?)(?:&|$)', request.post_body)
-            # TODO: Get also ddnsUsername= , but they use to be the same
-            if command_matches:
-                cmd_match = command_matches[0]
-                report.command = cmd_match
+        report = Report()
+        report.veredict = Veredict.EXPLOITATION
+
+        command_matches = re.findall(r'ddnsHostName=(.*?)(?:&|$)', request.post_body)
+        # TODO: Get also ddnsUsername= , but they use to be the same
+        if command_matches:
+            cmd_match = command_matches[0]
+            report.command = cmd_match
 
         return report
