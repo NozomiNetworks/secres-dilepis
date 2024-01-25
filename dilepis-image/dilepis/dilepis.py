@@ -78,6 +78,10 @@ class Dilepis(BaseHTTPRequestHandler):
             if custom_code:
                 resp.code = custom_code
 
+            custom_headers = detection.get('response_headers', None)
+            if custom_headers:
+                resp.headers.update(custom_headers)
+
             self.publisher(detection)
 
         return resp

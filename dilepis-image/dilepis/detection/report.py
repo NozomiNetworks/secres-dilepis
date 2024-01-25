@@ -17,6 +17,7 @@ class Report:
     password = None
     response_code: int = None
     response_text: bytes = None
+    response_headers: dict = None
     text = None
     port = None
 
