@@ -1,7 +1,6 @@
 import ssl
 import sys
 import json
-import datetime
 import threading
 from request import Request
 from detection import engine
