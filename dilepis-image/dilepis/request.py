@@ -1,13 +1,16 @@
+import email
 import datetime
 from http.server import BaseHTTPRequestHandler
 
 
 class Request:
 
+    headers: email.message.Message
+
     def __init__(self, handler: BaseHTTPRequestHandler, request_type: str) -> None:
 
         self.request_type = request_type
-        self.headers = handler.headers.as_string()
+        self.headers = handler.headers
         self.path = handler.path
         self.client_ip = handler.client_address[0]
         self.ts = datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')
