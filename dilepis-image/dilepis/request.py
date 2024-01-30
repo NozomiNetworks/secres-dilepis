@@ -1,11 +1,11 @@
-import email
 import datetime
+from http.client import HTTPMessage
 from http.server import BaseHTTPRequestHandler
 
 
 class Request:
 
-    headers: email.message.Message
+    headers: HTTPMessage
 
     def __init__(self, handler: BaseHTTPRequestHandler, request_type: str) -> None:
 
