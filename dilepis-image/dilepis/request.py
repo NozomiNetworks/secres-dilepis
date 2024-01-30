@@ -18,3 +18,8 @@ class Request:
             content_len = int(handler.headers.get('Content-Length'))
             post_body = handler.rfile.read(content_len)
             self.post_body = post_body.decode('latin-1')
+
+    def get_dict(self) -> dict:
+        ret_dict = dict(self.__dict__)
+        ret_dict['headers'] = self.headers.as_string()
+        return ret_dict

@@ -39,7 +39,7 @@ class Engine:
                 if report and report.veredict:
                     full_report = dict()
                     full_report.update(report.get_dict())
-                    full_report.update(request.__dict__)
+                    full_report.update(request.get_dict())
                     full_report['rule'] = rule_name
                     if report.veredict == Veredict.EXPLOITATION:
                         full_report['exploit_ref'] = rule.exploit_ref
