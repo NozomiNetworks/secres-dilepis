@@ -25,12 +25,16 @@ class Cve_2023_1389(Rule):
             return
 
         report.veredict = Veredict.EXPLOITATION
+        report.command = request.path  # Just in case regexp fails
 
         command_matches = re.findall(r'country=\$\((.*?)\)', request.path)
-        print(f'Matches: {command_matches}')
-        print(f' r p: {request.path}')
         if command_matches:
             cmd_match = command_matches[0]
             report.command = unquote(cmd_match)
+        else:
+            command_matches_2 = re.findall(r'country=([^&]*)', request.path)
+            if command_matches_2:
+                cmd_match = command_matches_2[0]
+                report.command = unquote(cmd_match)
 
         return report

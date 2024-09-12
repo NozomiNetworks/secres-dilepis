@@ -24,4 +24,8 @@ class Report:
     def get_dict(self) -> dict:
         ret_dict = dict(self.__dict__)
         ret_dict['veredict'] = self.veredict.name
+
+        if self.veredict == Veredict.EXPLOITATION and self.command is None:
+            ret_dict['command'] = ''
+
         return ret_dict
