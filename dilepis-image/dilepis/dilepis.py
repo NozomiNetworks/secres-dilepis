@@ -1,6 +1,7 @@
 import ssl
 import sys
 import json
+import datetime
 import threading
 from request import Request
 from detection import engine
@@ -32,6 +33,15 @@ class Response:
 
 
 class Dilepis(BaseHTTPRequestHandler):
+    # Mimic an embedded device server: the stock
+    # 'Server: BaseHTTP/0.6 Python/3.x' banner identifies the honeypot to any
+    # scanner on the very first response
+    server_version = 'Boa/0.94.13'
+    sys_version = ''
+    # Replace the tell-tale Python error page as well
+    error_message_format = '<html><head><title>%(code)d</title></head>' \
+                           '<body><h1>%(code)d %(message)s</h1></body></html>'
+
     def __init__(self, *args):
         super(Dilepis, self).__init__(*args)
 
@@ -71,28 +81,60 @@ class Dilepis(BaseHTTPRequestHandler):
 
         return resp
 
+    def respond(self, request_type: str) -> None:
+        custom_resp = self.process_request(request_type)
+        self.prepare_response_headers(custom_resp)
+        if request_type != 'HEAD':
+            self.wfile.write(custom_resp.text)
+
+    def send_error(self, code, message=None, explain=None):
+        # Requests rejected before any do_* handler runs (unsupported methods,
+        # malformed request lines) must still leave a trace in the log
+        try:
+            self.publisher({
+                'veredict': 'UNKNOWN',
+                'request_type': getattr(self, 'command', None),
+                'path': getattr(self, 'path', None),
+                'client_ip': self.client_address[0],
+                'ts': datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S'),
+                'response_code': int(code),
+            })
+        except Exception:
+            pass
+        super().send_error(code, message, explain)
+
     # noinspection PyPep8Naming
     def do_HEAD(self):
-        self.process_request('HEAD')
-        self.prepare_response_headers()
+        # Was crashing on a missing argument: every HEAD request got a bare
+        # connection reset, a one-request honeypot fingerprint
+        self.respond('HEAD')
 
     # noinspection PyPep8Naming
     def do_GET(self):
-        custom_resp = self.process_request('GET')
-        self.prepare_response_headers(custom_resp)
-        self.wfile.write(custom_resp.text)
+        self.respond('GET')
 
     # noinspection PyPep8Naming
     def do_POST(self):
-        custom_resp = self.process_request('POST')
-        self.prepare_response_headers(custom_resp)
-        self.wfile.write(custom_resp.text)
+        self.respond('POST')
 
     # noinspection PyPep8Naming
     def do_DELETE(self):
-        custom_resp = self.process_request('DELETE')
-        self.prepare_response_headers(custom_resp)
-        self.wfile.write(custom_resp.text)
+        self.respond('DELETE')
+
+    # Methods commonly used to deliver IoT exploits were previously rejected
+    # by the stdlib 501 page before any logging could happen
+
+    # noinspection PyPep8Naming
+    def do_PUT(self):
+        self.respond('PUT')
+
+    # noinspection PyPep8Naming
+    def do_PATCH(self):
+        self.respond('PATCH')
+
+    # noinspection PyPep8Naming
+    def do_OPTIONS(self):
+        self.respond('OPTIONS')
 
 
 def main():
