@@ -26,19 +26,31 @@ class Cve_2022_22947(Rule):
             if request.request_type == 'POST':
                 report.veredict = Veredict.EXPLOITATION
 
-                req_expl = json.loads(request.post_body)
+                # The body is fully attacker-controlled: any shape must be
+                # handled without raising, or the request evades detection
+                try:
+                    req_expl = json.loads(request.post_body)
+                except json.JSONDecodeError:
+                    req_expl = None
                 cmd_match = None
 
-                for flt in req_expl['filters']:
-                    if flt.get('name', '') == 'AddResponseHeader':
-                        exploit_str = flt.get('args', {}).get('value', None)
-                        command_matches = re.findall(r'exec\((.*?)\)', exploit_str)
-                        if command_matches:
-                            cmd_match = command_matches[0]
-                            report.command = cmd_match
+                filters = req_expl.get('filters', []) if isinstance(req_expl, dict) else []
+                if not isinstance(filters, list):
+                    filters = []
+                for flt in filters:
+                    if not isinstance(flt, dict) or flt.get('name', '') != 'AddResponseHeader':
+                        continue
+                    args = flt.get('args', {})
+                    exploit_str = args.get('value') if isinstance(args, dict) else None
+                    if not isinstance(exploit_str, str):
+                        continue
+                    command_matches = re.findall(r'exec\((.*?)\)', exploit_str)
+                    if command_matches:
+                        cmd_match = command_matches[0]
+                        report.command = cmd_match
 
-                            report.response_code = 201
-                            report.text = 'Created'
+                        report.response_code = 201
+                        report.response_text = b'Created'
 
                 if cmd_match is None:
                     report.veredict = Veredict.ERROR
