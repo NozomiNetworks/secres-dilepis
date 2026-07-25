@@ -4,7 +4,7 @@ import json
 import threading
 from request import Request
 from detection import engine
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 DEFAULT_PAGE_FILENAME = 'index.html'
 HTTP_SERVER_PORT = 800
@@ -32,6 +32,10 @@ class Response:
 
 
 class Dilepis(BaseHTTPRequestHandler):
+    # A stalled client must not hold a connection (and its handler thread)
+    # forever: without this, one idle socket blinds the listener
+    timeout = 30
+
     def __init__(self, *args):
         super(Dilepis, self).__init__(*args)
 
@@ -106,10 +110,17 @@ def main():
         print(f'\nStarting HTTP{"S" if https else ""} server at port {port}')
         sys.stdout.flush()
 
-        httpd = HTTPServer(('', port), Dilepis)
+        # Threaded server: one wedged connection no longer blocks the whole port
+        httpd = ThreadingHTTPServer(('', port), Dilepis)
+        httpd.daemon_threads = True
         httpd.detector = engine.Engine(port)
         if https:
-            httpd.socket = ssl.wrap_socket(httpd.socket, keyfile=KEY_PEM_PATH, certfile=CERT_PATH, server_side=True)
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.load_cert_chain(certfile=CERT_PATH, keyfile=KEY_PEM_PATH)
+            # do_handshake_on_connect=False moves the TLS handshake out of the
+            # accept loop into the handler thread, where the socket timeout
+            # applies; a client that never handshakes can no longer wedge accept()
+            httpd.socket = context.wrap_socket(httpd.socket, server_side=True, do_handshake_on_connect=False)
 
         new_thread = threading.Thread(target=httpd.serve_forever, daemon=True)
         new_thread.start()
