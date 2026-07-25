@@ -7,6 +7,16 @@ services:
       - "80:80"
       - "443:443"
       - "37215:37215"
+    # The process runs as a non-root user; allow it to bind ports < 1024
+    sysctls:
+      - net.ipv4.ip_unprivileged_port_start=0
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    mem_limit: 512m
+    pids_limit: 64
     volumes:
       - /home/ubuntu/honeypot/logs:/dilepis/logs
       #- ./logs:/dilepis/logs
