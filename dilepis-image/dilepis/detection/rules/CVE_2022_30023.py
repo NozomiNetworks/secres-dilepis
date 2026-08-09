@@ -33,7 +33,7 @@ class Cve_2022_30023(Rule):
             if user_matches:
                 report.user = user_matches[0]
 
-            password_matches = re.findall(r'username=(.*?)(?:&|$)', request.post_body)
+            password_matches = re.findall(r'psd=(.*?)(?:&|$)', request.post_body)
             if password_matches:
                 report.password = password_matches[0]
 
