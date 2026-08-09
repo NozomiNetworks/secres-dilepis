@@ -1,6 +1,7 @@
 version: "3.7"
 services:
   dilepis:
+    container_name: dilepis
     build: dilepis-image
     restart: always
     ports:

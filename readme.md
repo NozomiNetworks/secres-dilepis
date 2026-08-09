@@ -15,7 +15,8 @@ docker-compose build --no-cache
 ```
 docker-compose up -d
 ```
-3. Add the next line to crontab
+3. Add the next lines to crontab. Rotation is done with an atomic `mv` followed by a container restart: the honeypot keeps the log open in append mode, so any record written after the rename still lands in the archived file until the restart reopens a fresh `dilepis.json` — no detection record is ever lost. Note the restart briefly interrupts listening (a few seconds every 2 hours). The second line prunes archives older than 30 days.
 ```
-0 */2 * * * cp /home/ubuntu/honeypot/logs/dilepis.json /home/ubuntu/honeypot/logs/dilepis.json-$(date +"\%s") && > /home/ubuntu/honeypot/logs/dilepis.json
+0 */2 * * * mv /home/ubuntu/honeypot/logs/dilepis.json /home/ubuntu/honeypot/logs/dilepis.json-$(date +"\%s") && docker restart dilepis
+30 0 * * * find /home/ubuntu/honeypot/logs -name 'dilepis.json-*' -mtime +30 -delete
 ```
