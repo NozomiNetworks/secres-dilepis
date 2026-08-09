@@ -114,8 +114,8 @@ class Dilepis(BaseHTTPRequestHandler):
 
     # noinspection PyPep8Naming
     def do_HEAD(self):
-        self.process_request('HEAD')
-        self.prepare_response_headers()
+        custom_resp = self.process_request('HEAD')
+        self.prepare_response_headers(custom_resp)
 
     # noinspection PyPep8Naming
     def do_GET(self):
