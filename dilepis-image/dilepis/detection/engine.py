@@ -1,3 +1,4 @@
+import sys
 import ntpath
 import importlib
 from glob import glob
@@ -33,8 +34,8 @@ class Engine:
     def scan(self, request: Request) -> list[dict]:
         detections = []
         unknown_repport = None
-        try:
-            for rule_name, rule in self.rules.items():
+        for rule_name, rule in self.rules.items():
+            try:
                 report = rule.parse_request(request)
                 if report and report.veredict:
                     full_report = dict()
@@ -48,10 +49,19 @@ class Engine:
                     else:
                         unknown_repport = full_report
 
-        except Exception as why:
-            print(f'[!] @scan_request Unexpected exception: {why}')
+            except Exception as why:
+                # Diagnostics go to stderr: stdout is reserved for JSON records
+                print(f'[!] @scan_request Unexpected exception in rule {rule_name}: {why}', file=sys.stderr)
 
         if len(detections) == 0:
+            if unknown_repport is None:
+                # The 'unknown' rule failed or was skipped: synthesize a report
+                # so scan() never returns [None]
+                unknown_repport = {'veredict': Veredict.ERROR.name, 'rule': 'unknown'}
+                try:
+                    unknown_repport.update(request.get_dict())
+                except Exception as why:
+                    print(f'[!] @scan_request Failed to build fallback report: {why}', file=sys.stderr)
             detections = [unknown_repport]
 
         return detections

@@ -128,8 +128,8 @@ def main():
 
     # ? What happens if one port has rules for HTTP and HTTPS?
     for port, https in detector.list_ports_https():
-        print(f'\nStarting HTTP{"S" if https else ""} server at port {port}')
-        sys.stdout.flush()
+        print(f'\nStarting HTTP{"S" if https else ""} server at port {port}', file=sys.stderr)
+        sys.stderr.flush()
 
         if https:
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -148,7 +148,7 @@ def main():
             thread.join()
 
     except KeyboardInterrupt:
-        print('bye bye little reptile')
+        print('bye bye little reptile', file=sys.stderr)
 
     # print('Starting HTTPS server at port %s' % HTTPS_SERVER_PORT)
     # sys.stdout.flush()
