@@ -16,6 +16,7 @@ CERT_PATH = 'ssl/dlink_certificate.pem'
 # KEY_PEM_PATH = 'ssl/keyless.pem'
 KEY_PEM_PATH = 'ssl/dlink_key.pem'
 BANNER = """\n   _____\n /@     ~-.\n \\/ ___ .- |\n  //  //  @\n"""
+PUBLISHER_LOCK = threading.Lock()
 
 
 class Response:
@@ -74,8 +75,9 @@ class Dilepis(BaseHTTPRequestHandler):
             # No needed for statistics and also JSON converter crashes when parsing the bytes
             del (data['response_text'])
 
-        print(json.dumps(data))
-        sys.stdout.flush()
+        with PUBLISHER_LOCK:
+            sys.stdout.write(json.dumps(data) + '\n')
+            sys.stdout.flush()
 
     def prepare_response_headers(self, custom_response: Response) -> None:
         self.send_response(custom_response.code)
