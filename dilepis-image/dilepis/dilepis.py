@@ -4,7 +4,7 @@ import json
 import threading
 from request import Request
 from detection import engine
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 DEFAULT_PAGE_FILENAME = 'index.html'
 HTTP_SERVER_PORT = 800
@@ -32,8 +32,19 @@ class Response:
 
 
 class Dilepis(BaseHTTPRequestHandler):
+    # Bound all per-connection I/O (request line, headers, body reads and the
+    # TLS handshake) so a single idle peer cannot hold a listener forever.
+    timeout = 30
+
     def __init__(self, *args):
         super(Dilepis, self).__init__(*args)
+
+    def setup(self):
+        super().setup()
+        if isinstance(self.connection, ssl.SSLSocket):
+            # The socket timeout is already applied by super().setup(), so a
+            # stalled TLS handshake aborts instead of blocking this thread.
+            self.connection.do_handshake()
 
     @staticmethod
     def publisher(data: dict) -> None:
@@ -95,6 +106,20 @@ class Dilepis(BaseHTTPRequestHandler):
         self.wfile.write(custom_resp.text)
 
 
+class TLSDilepisServer(ThreadingHTTPServer):
+    def __init__(self, server_address, handler_class, ssl_context):
+        super().__init__(server_address, handler_class)
+        self.ssl_context = ssl_context
+
+    def get_request(self):
+        # Wrap without handshaking so a client that never sends a ClientHello
+        # cannot stall the accept loop; the handshake runs in the handler
+        # thread (Dilepis.setup) under the per-connection timeout.
+        sock, addr = self.socket.accept()
+        conn = self.ssl_context.wrap_socket(sock, server_side=True, do_handshake_on_connect=False)
+        return conn, addr
+
+
 def main():
 
     # print(BANNER)
@@ -106,10 +131,13 @@ def main():
         print(f'\nStarting HTTP{"S" if https else ""} server at port {port}')
         sys.stdout.flush()
 
-        httpd = HTTPServer(('', port), Dilepis)
-        httpd.detector = engine.Engine(port)
         if https:
-            httpd.socket = ssl.wrap_socket(httpd.socket, keyfile=KEY_PEM_PATH, certfile=CERT_PATH, server_side=True)
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.load_cert_chain(certfile=CERT_PATH, keyfile=KEY_PEM_PATH)
+            httpd = TLSDilepisServer(('', port), Dilepis, context)
+        else:
+            httpd = ThreadingHTTPServer(('', port), Dilepis)
+        httpd.detector = engine.Engine(port)
 
         new_thread = threading.Thread(target=httpd.serve_forever, daemon=True)
         new_thread.start()
