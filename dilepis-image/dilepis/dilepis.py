@@ -97,7 +97,7 @@ class Dilepis(BaseHTTPRequestHandler):
         for detection in self.server.detector.scan(request):
             # If multiple response_text are returned (unlikely), only last one is used
             custom_text = detection.get('response_text', None)
-            if custom_text:
+            if custom_text is not None:
                 resp.text = custom_text
 
             custom_code = detection.get('response_code', None)

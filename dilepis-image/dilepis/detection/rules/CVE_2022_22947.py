@@ -51,7 +51,7 @@ class Cve_2022_22947(Rule):
                             report.command = cmd_match
 
                             report.response_code = 201
-                            report.text = 'Created'
+                            report.response_text = b''
 
                 if cmd_match is None:
                     report.veredict = Veredict.ERROR
