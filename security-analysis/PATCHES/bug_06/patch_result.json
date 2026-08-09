@@ -1,0 +1,20 @@
+{
+  "id": "f005",
+  "source": "TRIAGE.json#6",
+  "title": "do_HEAD always crashes; HEAD requests get no response ever",
+  "file": "dilepis-image/dilepis/dilepis.py",
+  "line": 77,
+  "category": "honeypot_fingerprinting_head_handler_bug",
+  "severity": "MEDIUM",
+  "owner_hint": "top committer: Javier Rascon (5/5 recent commits on dilepis.py); no CODEOWNERS entry",
+  "mode": "static",
+  "verified": "static_review_only",
+  "review": "ACCEPT",
+  "style_score": 9,
+  "out_of_scope_hunks": [],
+  "rationale": "Root cause dilepis.py:77 — do_HEAD called prepare_response_headers() with no argument (signature at line 47 requires custom_response). Patch mirrors do_GET minus the body write: capture the Response from process_request('HEAD') and pass it. HEAD now returns status + headers, no body; detection-customized code/headers propagate identically to GET, closing the HEAD-vs-GET differential.",
+  "variants_checked": "All do_* handlers checked: do_GET/do_POST/do_DELETE already pass custom_resp; only do_HEAD was defective; no other prepare_response_headers callers exist.",
+  "bypass_considered": "The TypeError is unreachable — the only zero-argument call site was removed; the discarded Response had no other consumer.",
+  "test_note": "No test directory exists; none added.",
+  "review_reason": "Two-line change matching the surrounding idiom verbatim; captures the Response and passes it exactly like the working handlers, correctly omitting a body write for HEAD per RFC. No new parsing or trust surface."
+}

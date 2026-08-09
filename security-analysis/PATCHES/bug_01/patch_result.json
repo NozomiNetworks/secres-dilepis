@@ -1,0 +1,20 @@
+{
+  "id": "f001",
+  "source": "TRIAGE.json#1",
+  "title": "Unvalidated Content-Length: crash-evades logging, unbounded read blinds port",
+  "file": "dilepis-image/dilepis/request.py",
+  "line": 18,
+  "category": "detection_evasion_unhandled_exception_and_unbounded_allocation",
+  "severity": "HIGH",
+  "owner_hint": "top committer: Javier Rascon (4/4 recent commits on request.py); no CODEOWNERS entry",
+  "mode": "static",
+  "verified": "static_review_only",
+  "review": "ACCEPT",
+  "style_score": 8,
+  "out_of_scope_hunks": [],
+  "rationale": "Root cause request.py:18. Patch: try/except around int(headers.get('Content-Length', 0)) catching TypeError/ValueError -> 0; then min(max(content_len,0), MAX_POST_BODY_LEN=64KB) rejects negatives and caps the read. Every accepted POST now reaches the engine and emits its record; memory bounded per request. Byte-identical post_body for well-formed exploit traffic <= 64KB.",
+  "variants_checked": "Only int() on a header value and only rfile.read call in the codebase (request.py:18-19); all handlers funnel through Request.__init__; rules tolerate empty bodies.",
+  "bypass_considered": "CL with '+'/whitespace (int() accepts, then clamped), huge valid CL (clamped), -1 (forced 0), hex/float (caught -> 0). Underdelivered body still blocks on read pending the f003 timeout patch (explicitly deferred).",
+  "test_note": "No test directory exists; none added. Suggested: stub handler with Content-Length None/'abc'/'-1' -> Request(handler,'POST').post_body == ''.",
+  "review_reason": "Narrow try/except plus min/max clamp fixes the root cause — an attacker-controlled Content-Length used unvalidated as int() input and read length — rather than suppressing it; the request still reaches detector.scan() with a well-defined empty body. The 64 KiB bound closes the unbounded-allocation/negative-read path."
+}

@@ -1,0 +1,20 @@
+{
+  "id": "f002",
+  "source": "TRIAGE.json#0",
+  "title": "Malformed JSON in CVE-2022-22947 POST evades or corrupts detection",
+  "file": "dilepis-image/dilepis/detection/rules/CVE_2022_22947.py",
+  "line": 29,
+  "category": "detection_evasion_unvalidated_json",
+  "severity": "HIGH",
+  "owner_hint": "top committer: Javier Rascon (4/4 recent commits on CVE_2022_22947.py); no CODEOWNERS entry",
+  "mode": "static",
+  "verified": "static_review_only",
+  "review": "ACCEPT",
+  "style_score": 8,
+  "out_of_scope_hunks": [],
+  "rationale": "Root cause CVE_2022_22947.py:29-35 — parse_request assumed a well-formed exploit body. Patch enforces inside the rule: json.loads wrapped in try/except (TypeError/ValueError/RecursionError); parsed body must be dict and filters a list; each filter must be a dict; args must be a dict and value a str before re.findall. Well-formed exploits take the identical path; malformed path-matching POSTs fall through to cmd_match None -> existing Veredict.ERROR report instead of raising.",
+  "variants_checked": "Only json.loads in the codebase is CVE_2022_22947.py:29; other rules regex request.path (always str). engine.py broad except is f006, untouched.",
+  "bypass_considered": "Deep-nested JSON (RecursionError, caught), non-dict args (isinstance guard), non-str value (isinstance guard), filters as str (isinstance list + dict guards).",
+  "test_note": "No test directory exists in the repository; none added. Suggested: POST body {\"filters\":[{\"name\":\"AddResponseHeader\",\"args\":{}}]} must return a Veredict.ERROR Report instead of raising.",
+  "review_reason": "The single hunk fixes the cited unvalidated json.loads/dict access at CVE_2022_22947.py:29-32 and routes failures to the existing truthy Veredict.ERROR path, so events are still reported, not suppressed. No new parsing or trust introduced; exploit-path behavior for well-formed payloads unchanged."
+}

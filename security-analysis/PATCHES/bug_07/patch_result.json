@@ -1,0 +1,20 @@
+{
+  "id": "f004",
+  "source": "TRIAGE.json#7",
+  "title": "Password field extracted with username regex; passwords never captured",
+  "file": "dilepis-image/dilepis/detection/rules/CVE_2022_30023.py",
+  "line": 36,
+  "category": "intel_corruption_wrong_extraction_regex",
+  "severity": "MEDIUM",
+  "owner_hint": "top committer: Javier Rascon (3/3 recent commits on CVE_2022_30023.py); no CODEOWNERS entry",
+  "mode": "static",
+  "verified": "static_review_only",
+  "review": "ACCEPT",
+  "style_score": 9,
+  "out_of_scope_hunks": [],
+  "rationale": "Root cause CVE_2022_30023.py:36 — verbatim copy-paste of the line-32 username regex. Patch: one-line change to r'psd=(.*?)(?:&|$)' matching the Tenda HG9 formLogin password parameter used by the real device and all public PoCs. Deliberately no (?:psd|password) alternation: unrecognized parameter honestly leaves report.password None, keeping the single-parameter regex style.",
+  "variants_checked": "Only other password writer is CVE_2019_1652.py:33 (hardcoded '' — separate concern, untouched). pingAddr command extraction in the same rule uses its own correct parameter.",
+  "bypass_considered": "Reordered body psd=...&username=... (findall scans whole string — works); body without psd (empty findall, password stays None — no crash, no falsification); empty value psd=& (captures '' harmlessly).",
+  "test_note": "No test directory exists; none added.",
+  "review_reason": "psd is the correct password parameter for the Tenda HG9 /boaform/admin/formLogin endpoint emulated on line 29, and the fix reuses the exact capture pattern of the sibling extractions, adding no new parsing surface."
+}

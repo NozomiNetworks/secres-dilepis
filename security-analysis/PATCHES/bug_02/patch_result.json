@@ -1,0 +1,20 @@
+{
+  "id": "f003",
+  "source": "TRIAGE.json#2",
+  "title": "No socket timeout on single-threaded servers; idle connection blinds port",
+  "file": "dilepis-image/dilepis/dilepis.py",
+  "line": 109,
+  "category": "honeypot_blinding_missing_timeouts",
+  "severity": "HIGH",
+  "owner_hint": "top committer: Javier Rascon (5/5 recent commits on dilepis.py); no CODEOWNERS entry",
+  "mode": "static",
+  "verified": "static_review_only",
+  "review": "ACCEPT",
+  "style_score": 8,
+  "out_of_scope_hunks": [],
+  "rationale": "Root causes dilepis.py:109 (single-threaded HTTPServer), :34 (no timeout attr), :112 (wrap_socket on listening socket = handshake in accept()). Patch: timeout=30 class attr on Dilepis; HTTPServer -> ThreadingHTTPServer (daemon_threads default True); TLS via SSLContext + TLSDilepisServer.get_request wrapping accepted conns with do_handshake_on_connect=False, handshake performed in Dilepis.setup() in the per-connection thread under the timeout. Also removes deprecated ssl.wrap_socket (gone in py3.12).",
+  "variants_checked": "Live listeners only in main() (HTTP+HTTPS both covered); lines 127-128 are commented-out dead code; request.py body read bounded transitively by the handler timeout.",
+  "bypass_considered": "Idle TCP to HTTPS port (accept returns immediately, handshake times out in own thread), idle HTTP connection (readline times out, caught), declared-CL-no-body (read times out). Residual: slowloris drip-feeding across many parallel connections — bounded thread growth under threading, accepted.",
+  "test_note": "No test directory exists; none added.",
+  "review_reason": "ThreadingHTTPServer removes the single-connection bottleneck, the handler timeout=30 is correctly applied by StreamRequestHandler.setup's settimeout, and moving the TLS handshake out of get_request into the handler-thread setup() — where a stalled handshake raises socket.timeout that ThreadingMixIn.process_request_thread catches and cleans up — unblocks the accept loop. Rules verified stateless, so the new concurrency is safe."
+}

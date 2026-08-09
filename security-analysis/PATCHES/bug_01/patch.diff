@@ -1,0 +1,24 @@
+--- a/dilepis-image/dilepis/request.py
++++ b/dilepis-image/dilepis/request.py
+@@ -1,6 +1,8 @@
+ import datetime
+ from http.client import HTTPMessage
+ from http.server import BaseHTTPRequestHandler
+
++MAX_POST_BODY_LEN = 64 * 1024  # ample for every mimicked exploit payload
++
+
+ class Request:
+
+@@ -15,7 +17,11 @@ class Request:
+         self.client_ip = handler.client_address[0]
+         self.ts = datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')
+         if request_type == 'POST':
+-            content_len = int(handler.headers.get('Content-Length'))
++            try:
++                content_len = int(handler.headers.get('Content-Length', 0))
++            except (TypeError, ValueError):
++                content_len = 0
++            content_len = min(max(content_len, 0), MAX_POST_BODY_LEN)
+             post_body = handler.rfile.read(content_len)
+             self.post_body = post_body.decode('latin-1')

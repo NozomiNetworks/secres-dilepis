@@ -1,0 +1,20 @@
+{
+  "id": "f006",
+  "source": "TRIAGE.json#3",
+  "title": "Engine error path returns [None] and prints non-JSON to stdout",
+  "file": "dilepis-image/dilepis/detection/engine.py",
+  "line": 51,
+  "category": "detection_evasion_log_feed_corruption",
+  "severity": "HIGH",
+  "owner_hint": "top committer: Javier Rascon (6/6 recent commits on engine.py); no CODEOWNERS entry",
+  "mode": "static",
+  "verified": "static_review_only",
+  "review": "ACCEPT",
+  "style_score": 8,
+  "out_of_scope_hunks": [],
+  "rationale": "Root causes engine.py:36-52 (loop-wide try; stdout diagnostic; [None] fallback) and dilepis.py:106,123 (banners to stdout). Patch: per-rule try/except that logs to stderr and continues (unknown always runs); fallback synthesizes {'veredict': ERROR, 'rule': 'unknown'} + request.get_dict() (itself guarded) so scan() never returns [None]; startup/shutdown banners routed to stderr. stdout now carries only json.dumps records.",
+  "variants_checked": "All print() sites enumerated: publisher (stdout, intended, untouched), dilepis.py:106/123 (fixed), engine.py:52 (fixed), rest commented out. Rule-internal validation is f002, untouched.",
+  "bypass_considered": "Request whose get_dict() raises: each per-rule failure caught, fallback's get_dict wrapped, worst case returns minimal ERROR dict that survives process_request and json.dumps. Residual: a rule returning non-serializable custom Report fields would fail in publisher — rule-internal, f002 scope.",
+  "test_note": "No test directory exists; none added. Suggested: Engine with stub rules that all raise -> scan() returns non-empty list of dicts, nothing on stdout.",
+  "review_reason": "Per-rule isolation, stderr diagnostics, and a JSON-serializable fallback record guarantee one valid record per request. The dilepis.py print-rerouting hunks share the same root cause — they were the remaining non-JSON writers to the stdout feed — so they are not drive-by. No new parsing, trust, or removed checks."
+}

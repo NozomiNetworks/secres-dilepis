@@ -1,0 +1,20 @@
+{
+  "id": "f013",
+  "source": "TRIAGE.json#9",
+  "title": "unquote before field-splitting truncates captured commands containing %26",
+  "file": "dilepis-image/dilepis/detection/rules/CVE_2019_1652.py",
+  "line": 42,
+  "category": "intel_corruption_decode_order_bug",
+  "severity": "MEDIUM",
+  "owner_hint": "top committer: Javier Rascon (1/1 commits on CVE_2019_1652.py); no CODEOWNERS entry",
+  "mode": "static",
+  "verified": "static_review_only",
+  "review": "ACCEPT",
+  "style_score": 9,
+  "out_of_scope_hunks": [],
+  "rationale": "Root cause CVE_2019_1652.py:42 — unquote before field split. Patch reorders: findall on the raw encoded body (only literal & are real delimiters), then unquote only the captured common_name value before the inner $() regex — the exact order already used by CVE_2023_1389.py. Kept unquote (not unquote_plus) to preserve existing '+' semantics. Verified character-by-character with the %26%26 dropper payload.",
+  "variants_checked": "All rules grepped for unquote+split: CVE_2023_1389 correct (reference); CVE_2021_45382/CVE_2022_30023/CVE_2023_25280/CVE_2017_17215 split raw body without decoding (no truncation bug). Only this rule had the wrong order.",
+  "bypass_considered": "Literal unencoded & in the value (would break the real device too — acceptable); double-encoded %2526 (single decode leaves %26 in the command, matches device-side view); %29%27 inside the command ends the inner capture early — pre-existing inner-regex behavior, unchanged.",
+  "test_note": "No test directory exists; none added. Manual walkthrough of the encoded dropper payload serves as verification.",
+  "review_reason": "Post-patch the raw body is split first and only the captured value is decoded, matching the extract-then-unquote pattern in CVE_2023_1389.py. The per-value unquote still runs before the inner regex, so payloads without %26 decode identically to the old behavior. No new parsing surface."
+}

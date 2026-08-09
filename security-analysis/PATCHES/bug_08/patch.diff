@@ -1,0 +1,22 @@
+--- a/dilepis-image/dilepis/detection/rules/CVE_2022_22947.py
++++ b/dilepis-image/dilepis/detection/rules/CVE_2022_22947.py
+@@ -38,7 +38,7 @@ class Cve_2022_22947(Rule):
+                             report.command = cmd_match
+
+                             report.response_code = 201
+-                            report.text = 'Created'
++                            report.response_text = b''
+
+                 if cmd_match is None:
+                     report.veredict = Veredict.ERROR
+--- a/dilepis-image/dilepis/dilepis.py
++++ b/dilepis-image/dilepis/dilepis.py
+@@ -56,7 +56,7 @@ class Dilepis(BaseHTTPRequestHandler):
+         for detection in self.server.detector.scan(request):
+             # If multiple response_text are returned (unlikely), only last one is used
+             custom_text = detection.get('response_text', None)
+-            if custom_text:
++            if custom_text is not None:
+                 resp.text = custom_text
+
+             custom_code = detection.get('response_code', None)

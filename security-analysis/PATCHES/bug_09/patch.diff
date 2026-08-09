@@ -1,0 +1,18 @@
+--- a/dilepis-image/dilepis/detection/rules/CVE_2019_1652.py
++++ b/dilepis-image/dilepis/detection/rules/CVE_2019_1652.py
+@@ -39,9 +39,11 @@ class Cve_2019_1652(Rule):
+             report.veredict = Veredict.EXPLOITATION
+             report.response_text = EXPLOIT_OK_RESPONSE
+
+-            common_name_matches = re.findall(r'common_name=(.*?)(?:&|$)', unquote(request.post_body))
++            # Split fields on the raw (still URL-encoded) body first, then decode
++            # only the captured value: decoding first turns %26 inside the value
++            # into '&', which truncates the capture (see CVE_2023_1389 for the
++            # same extract-then-unquote order).
++            common_name_matches = re.findall(r'common_name=(.*?)(?:&|$)', request.post_body)
+             if common_name_matches:
+-                common_name = common_name_matches[0]
++                common_name = unquote(common_name_matches[0])
+                 cmd_matches = re.findall(r'\'\$\((.*?)\)\'', common_name)
+                 if cmd_matches:
+                     report.command = cmd_matches[0]

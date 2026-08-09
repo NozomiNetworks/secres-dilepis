@@ -1,0 +1,135 @@
+--- a/dilepis-image/dilepis/dilepis.py
++++ b/dilepis-image/dilepis/dilepis.py
+@@ -1,9 +1,11 @@
+ import ssl
+ import sys
+ import json
++import datetime
+ import threading
+ from request import Request
+ from detection import engine
++from detection.report import Veredict
+ from http.server import HTTPServer, BaseHTTPRequestHandler
+
+ DEFAULT_PAGE_FILENAME = 'index.html'
+@@ -32,9 +34,32 @@ class Response:
+
+
+ class Dilepis(BaseHTTPRequestHandler):
++    # Impersonate a common embedded httpd (consistent with the emulated
++    # TP-Link/D-Link/Tenda personas) instead of leaking the stdlib banner
++    # 'BaseHTTP/0.6 Python/3.x.y' on every response.
++    server_version = 'Boa/0.94.13'
++    sys_version = ''
++    # Embedded devices answer HTTP/1.1; the stdlib default of HTTP/1.0 is a
++    # honeypot tell. Keep-alive is bounded by 'timeout' because HTTPServer
++    # serves one connection at a time.
++    protocol_version = 'HTTP/1.1'
++    timeout = 10
++    # Replace the distinctive stdlib Python DOCTYPE error page and its
++    # 'text/html;charset=utf-8' content type with an embedded-style page.
++    error_message_format = (
++        '<HTML><HEAD><TITLE>%(code)d %(message)s</TITLE></HEAD>\n'
++        '<BODY><H1>%(code)d %(message)s</H1>\n</BODY></HTML>\n'
++    )
++    error_content_type = 'text/html'
++
+     def __init__(self, *args):
+         super(Dilepis, self).__init__(*args)
+
++    def version_string(self) -> str:
++        # The stdlib appends sys_version after a space; return only the
++        # emulated banner so a trailing space cannot leak.
++        return self.server_version
++
+     @staticmethod
+     def publisher(data: dict) -> None:
+         if 'response_text' in data:
+@@ -46,6 +71,12 @@ class Dilepis(BaseHTTPRequestHandler):
+
+     def prepare_response_headers(self, custom_response: Response) -> None:
+         self.send_response(custom_response.code)
++        # HTTP/1.1 keep-alive requires an accurate Content-Length so clients
++        # can delimit the response body instead of waiting for close.
++        if isinstance(custom_response.text, str):
++            custom_response.text = custom_response.text.encode('latin-1', 'replace')
++        if not any(hk.lower() == 'content-length' for hk in custom_response.headers):
++            self.send_header('Content-Length', str(len(custom_response.text)))
+         for hk, hv in custom_response.headers.items():
+             self.send_header(hk, hv)
+         self.end_headers()
+@@ -94,6 +125,75 @@ class Dilepis(BaseHTTPRequestHandler):
+         self.prepare_response_headers(custom_resp)
+         self.wfile.write(custom_resp.text)
+
++    def _drain_request_body(self) -> None:
++        # Request only parses bodies for POST; consume whatever is left on
++        # the socket so HTTP/1.1 keep-alive connections do not desynchronize
++        # when PUT/PATCH (or any other method) carries a body.
++        if self.headers.get('Transfer-Encoding'):
++            # Chunked bodies are not parsed; drop the connection afterwards.
++            self.close_connection = True
++            return
++        try:
++            remaining = int(self.headers.get('Content-Length') or 0)
++        except (TypeError, ValueError):
++            remaining = 0
++        while remaining > 0:
++            chunk = self.rfile.read(min(remaining, 65536))
++            if not chunk:
++                self.close_connection = True
++                break
++            remaining -= len(chunk)
++
++    def _do_generic(self, request_type: str) -> None:
++        # Route through process_request so the probe is always logged, then
++        # answer with the same device-plausible default page as do_GET.
++        custom_resp = self.process_request(request_type)
++        self._drain_request_body()
++        self.prepare_response_headers(custom_resp)
++        self.wfile.write(custom_resp.text)
++
++    # noinspection PyPep8Naming
++    def do_PUT(self):
++        self._do_generic('PUT')
++
++    # noinspection PyPep8Naming
++    def do_PATCH(self):
++        self._do_generic('PATCH')
++
++    # noinspection PyPep8Naming
++    def do_OPTIONS(self):
++        self._do_generic('OPTIONS')
++
++    # noinspection PyPep8Naming
++    def do_TRACE(self):
++        self._do_generic('TRACE')
++
++    def send_error(self, code, message=None, explain=None):
++        # Requests rejected before method dispatch (unsupported methods,
++        # malformed request lines, oversized requests, ...) never reach
++        # process_request; publish a detection record here so no probe
++        # class goes unlogged.
++        try:
++            headers = getattr(self, 'headers', None)
++            self.publisher({
++                'rule': 'protocol_error',
++                'veredict': Veredict.ERROR.name,
++                'port': self.server.server_address[1],
++                'response_code': code,
++                'request_type': getattr(self, 'command', '') or '',
++                'path': getattr(self, 'path', '') or getattr(self, 'requestline', ''),
++                'headers': headers.as_string() if headers else '',
++                'text': message or '',
++                'client_ip': self.client_address[0],
++                'ts': datetime.datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S'),
++            })
++        except Exception as why:
++            print(f'[!] @send_error logging failed: {why}')
++        # Deliberately drop the stdlib-specific message/explain text from the
++        # wire; the overridden error_message_format renders only the generic
++        # status phrase (e.g. 'Not Implemented').
++        super().send_error(code)
++
+
+ def main():

@@ -1,0 +1,68 @@
+--- a/dilepis-image/dilepis/detection/engine.py
++++ b/dilepis-image/dilepis/detection/engine.py
+@@ -1,3 +1,4 @@
++import sys
+ import ntpath
+ import importlib
+ from glob import glob
+@@ -33,25 +34,34 @@
+     def scan(self, request: Request) -> list[dict]:
+         detections = []
+         unknown_repport = None
+-        try:
+-            for rule_name, rule in self.rules.items():
++        for rule_name, rule in self.rules.items():
++            try:
+                 report = rule.parse_request(request)
+                 if report and report.veredict:
+                     full_report = dict()
+                     full_report.update(report.get_dict())
+                     full_report.update(request.get_dict())
+                     full_report['rule'] = rule_name
+                     if report.veredict == Veredict.EXPLOITATION:
+                         full_report['exploit_ref'] = rule.exploit_ref
+                     if rule_name != 'unknown':
+                         detections.append(full_report)
+                     else:
+                         unknown_repport = full_report
+
+-        except Exception as why:
+-            print(f'[!] @scan_request Unexpected exception: {why}')
++            except Exception as why:
++                # Diagnostics go to stderr: stdout is reserved for JSON records
++                print(f'[!] @scan_request Unexpected exception in rule {rule_name}: {why}', file=sys.stderr)
+
+         if len(detections) == 0:
++            if unknown_repport is None:
++                # The 'unknown' rule failed or was skipped: synthesize a report
++                # so scan() never returns [None]
++                unknown_repport = {'veredict': Veredict.ERROR.name, 'rule': 'unknown'}
++                try:
++                    unknown_repport.update(request.get_dict())
++                except Exception as why:
++                    print(f'[!] @scan_request Failed to build fallback report: {why}', file=sys.stderr)
+             detections = [unknown_repport]
+
+         return detections
+--- a/dilepis-image/dilepis/dilepis.py
++++ b/dilepis-image/dilepis/dilepis.py
+@@ -103,8 +103,8 @@
+
+     # ? What happens if one port has rules for HTTP and HTTPS?
+     for port, https in detector.list_ports_https():
+-        print(f'\nStarting HTTP{"S" if https else ""} server at port {port}')
+-        sys.stdout.flush()
++        print(f'\nStarting HTTP{"S" if https else ""} server at port {port}', file=sys.stderr)
++        sys.stderr.flush()
+
+         httpd = HTTPServer(('', port), Dilepis)
+         httpd.detector = engine.Engine(port)
+@@ -120,7 +120,7 @@
+             thread.join()
+
+     except KeyboardInterrupt:
+-        print('bye bye little reptile')
++        print('bye bye little reptile', file=sys.stderr)
+
+     # print('Starting HTTPS server at port %s' % HTTPS_SERVER_PORT)
+     # sys.stdout.flush()

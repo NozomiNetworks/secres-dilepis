@@ -1,0 +1,20 @@
+{
+  "id": "f007",
+  "source": "TRIAGE.json#4",
+  "title": "Python stdlib Server banner, error pages, and unlogged HTTP methods",
+  "file": "dilepis-image/dilepis/dilepis.py",
+  "line": 34,
+  "category": "honeypot_fingerprinting_stdlib_defaults_and_method_gap",
+  "severity": "HIGH",
+  "owner_hint": "top committer: Javier Rascon (5/5 recent commits on dilepis.py); no CODEOWNERS entry",
+  "mode": "static",
+  "verified": "static_review_only",
+  "review": "ACCEPT",
+  "style_score": 7,
+  "out_of_scope_hunks": [],
+  "rationale": "Root cause dilepis.py:34 — stdlib defaults leak (Server banner, HTTP/1.0, DOCTYPE error pages) and only 4 do_* methods exist so other methods/malformed lines bypass logging. Patch (all on Dilepis): server_version='Boa/0.94.13', sys_version='', version_string() override, protocol_version='HTTP/1.1' with accurate Content-Length emission + timeout=10 for keep-alive safety, embedded-style error pages, do_PUT/do_PATCH/do_OPTIONS/do_TRACE routed through process_request with a body-drain helper, and a send_error override that publishes a 'protocol_error' ERROR record for request classes rejected before dispatch while dropping Python-specific message text from the wire.",
+  "variants_checked": "Only BaseHTTPRequestHandler subclass; both listeners share the class; all rules have banner=None and nothing reads it; all rule response_text values are non-empty bytes; unknown rule guarantees a record for the new methods.",
+  "bypass_considered": "FOOBAR method (now logged via send_error + Boa banner), garbage request line (degrades gracefully via getattr guards), PUT 1MB body on keep-alive (drained in chunks; chunked TE forces close). Uncovered and stated: idle connection with no request, POST without Content-Length (f001, orthogonal), deep behavioral fingerprints (header order etc.).",
+  "test_note": "No test directory exists; none added. Syntax verified via py_compile on a staging copy; repo not modified.",
+  "review_reason": "All hunks stay within the Dilepis handler class and its imports. The HTTP/1.1 upgrade is semantically sound: Content-Length added in the shared prepare_response_headers path, _drain_request_body prevents keep-alive desync, _do_generic cannot hit Request.__init__'s POST-only body read. The send_error record is JSON-safe against injection. Residual gaps noted (GET-with-body desync -> logged 400; TRACE not RFC-faithful) are acceptable."
+}

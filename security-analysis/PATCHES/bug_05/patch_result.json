@@ -1,0 +1,20 @@
+{
+  "id": "f011",
+  "source": "TRIAGE.json#5",
+  "title": "Concurrent publisher prints from port threads can interleave JSON lines",
+  "file": "dilepis-image/dilepis/dilepis.py",
+  "line": 44,
+  "category": "concurrency_log_feed_corruption",
+  "severity": "HIGH",
+  "owner_hint": "top committer: Javier Rascon (5/5 recent commits on dilepis.py); no CODEOWNERS entry",
+  "mode": "static",
+  "verified": "static_review_only",
+  "review": "ACCEPT",
+  "style_score": 8,
+  "out_of_scope_hunks": [],
+  "rationale": "Root cause dilepis.py:44 — unsynchronized two-write print from concurrent per-port threads. Patch: module-level PUBLISHER_LOCK (threading already imported) and publisher emits via a single sys.stdout.write(json.dumps(data) + '\\n') + flush inside the lock. Each record is exactly one atomic JSON line; identical output format otherwise.",
+  "variants_checked": "Other stdout writers (engine.py:52 exception print, main() banners) can still interleave — covered by f006, deliberately not modified here.",
+  "bypass_considered": "Two >8KB records published simultaneously from different port threads — both serialized before write and the lock prevents interleaving. json.dumps raising mid-line — nothing partial is emitted and the context manager releases the lock.",
+  "test_note": "No test directory exists; none added. Suggested: N threads publishing >8KB records to a captured pipe; every line must parse as JSON.",
+  "review_reason": "The diff fixes the root cause by combining payload and newline into a single write and serializing write+flush under a module-level lock; threading is already imported, the lock is used nowhere else so no deadlock is possible, and both hunks stay on the publisher path."
+}

@@ -1,0 +1,20 @@
+{
+  "id": "f012",
+  "source": "TRIAGE.json#8",
+  "title": "Sets report.text instead of response_text; 201 reply carries index.html body",
+  "file": "dilepis-image/dilepis/detection/rules/CVE_2022_22947.py",
+  "line": 41,
+  "category": "intel_corruption_wrong_report_field",
+  "severity": "MEDIUM",
+  "owner_hint": "top committer: Javier Rascon (4/4 recent commits on CVE_2022_22947.py); no CODEOWNERS entry",
+  "mode": "static",
+  "verified": "static_review_only",
+  "review": "ACCEPT",
+  "style_score": 8,
+  "out_of_scope_hunks": [],
+  "rationale": "Root cause CVE_2022_22947.py:41 — dead field report.text. Patch hunk 1: report.response_text = b'' (empty 201 body matching real Spring Cloud Gateway). Hunk 2 (required): dilepis.py:59 truthiness check `if custom_text:` -> `if custom_text is not None:` because b'' is falsy and would otherwise be discarded in favor of index.html. All other rules set non-empty (truthy) bytes so the relaxed check changes behavior only for the new b'' case; publisher strips response_text by key membership, so b'' never reaches the JSON record.",
+  "variants_checked": "Only report.text assignment anywhere was line 41; all four other response_text writers are truthy bytes, unaffected; response_code/headers checks untouched.",
+  "bypass_considered": "Well-formed exploit POST now yields 201 with empty body and a record without the stray text key; rules setting no response_text still fall back to index.html (None path unchanged).",
+  "test_note": "No test directory exists; none added.",
+  "review_reason": "First hunk fixes the root cause (misnamed field leaking into published JSON); second hunk is a required companion since b'' is falsy. All other rules set either None (skipped under both checks) or non-empty bytes (truthy under both), so no behavior changes elsewhere."
+}

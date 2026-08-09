@@ -1,0 +1,20 @@
+{
+  "id": "f008",
+  "source": "TRIAGE.json#10",
+  "title": "cp-then-truncate rotation loses detection records in race window",
+  "file": "readme.md",
+  "line": 20,
+  "category": "log_rotation_race_record_loss",
+  "severity": "MEDIUM",
+  "owner_hint": "top committer: Javier Rascon (2/2 recent commits on readme.md); no CODEOWNERS entry — fix lives in the documented host crontab, coordinate with sensor-deployment operator",
+  "mode": "static",
+  "verified": "static_review_only",
+  "review": "ACCEPT",
+  "style_score": 8,
+  "out_of_scope_hunks": [],
+  "rationale": "Root cause readme.md:20 — documented cp-then-truncate rotation vs an O_APPEND writer with per-record flushes. Patch replaces the crontab line with atomic mv + docker restart (rename(2) moves the name, not the data; the writer's fd follows the renamed inode so no instant exists at which a committed record can be destroyed; the restart re-runs entrypoint.sh whose >> creates a fresh file), adds an archive-pruning cron line (30 days), and adds container_name: dilepis to docker-compose.yml so docker restart dilepis resolves deterministically from cron. If mv fails, && skips the restart — degraded to rotation-delayed, never record-destroyed. Tradeoff (brief listener downtime per rotation) documented in the readme text.",
+  "variants_checked": "Grepped the repo for cp/truncate/logrotate patterns: only readme.md:20 had the copytruncate defect; entrypoint.sh's >> writer is correct as-is and is what makes restart-based rotation safe.",
+  "bypass_considered": "Walked POSIX semantics for a record flushed at every instant (before mv, between mv and restart, during stop, after restart) — each lands in exactly one file; no committed byte can be lost.",
+  "test_note": "Not applicable — documentation + compose naming change; no executable code path to regression-test.",
+  "review_reason": "The replacement mv (atomic rename, writer fd follows the inode) plus restart-to-reopen loses nothing, since dilepis.py flushes each record before any kill can land. The container_name hunk is required for docker restart dilepis to resolve, so it is in scope; the find-prune line is benign, documented retention hardening. Note: crontab must belong to a user with docker rights; ~10s listening gap per rotation, disclosed."
+}
