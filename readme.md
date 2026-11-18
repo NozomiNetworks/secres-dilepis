@@ -19,3 +19,38 @@ docker-compose up -d
 ```
 0 */2 * * * cp /home/ubuntu/honeypot/logs/dilepis.json /home/ubuntu/honeypot/logs/dilepis.json-$(date +"\%s") && > /home/ubuntu/honeypot/logs/dilepis.json
 ```
+
+# Configuration
+
+`dilepis-image/dilepis/config.json` sets the listening ports, which of them use TLS, the certificate, the `Server` header and the maximum number of concurrent connections. Every port runs a threaded server and every rule is checked on every port. Any port added there must also be published in `docker-compose.yml`.
+
+Detections are written to stdout as JSON lines (one per detection). Startup and error messages go to stderr.
+
+# Writing rules
+
+Rules live in `dilepis-image/dilepis/detection/rules/<generic|iot|ot|edge>/`, one file per rule. They are discovered automatically. A rule lists `routes`: the first route that matches the request decides the verdict, what to extract and what to answer.
+
+```python
+from detection.rules.rule import Rule, Route, Extract, Resp, Sample
+
+class Cve_2023_25280(Rule):
+    cve = 'CVE-2023-25280'
+    description = 'D-Link DIR-820 ping.ccp command injection'
+    tags = ('kev', 'iot', 'rce')
+    routes = (Route('POST', path='/ping.ccp', extract=Extract('form', 'ping_addr')),)
+    samples = (Sample('POST', '/ping.ccp', body='ping_addr=%3Bid%3B', command=';id;'),)
+```
+
+- `Route` matchers: `path` (exact, without query), `prefix` and `regex` (raw path with query), `contains` (URL-decoded path), `when` (any predicate). Optional `verdict`, `extract`, `user`/`password`, `no_command` and `response=Resp(code, body, headers)`.
+- `Extract(source, key, regex=..., decode=...)`: `form`/`query`/`cookie` take a field name; `path`, `unquoted_path`, `body`, `json`, `any` and `header:<Name>` take a regex. `decode` is `url` or `base64`. A tuple of extracts is tried in order.
+- When a regex isn't enough, override `extract_command()`, `build_report()` or `parse_request()`.
+- Every rule needs at least one `Sample`. The tests replay each one through the whole engine and check that only that rule fires, with the expected verdict and command.
+
+The engine adds `tags` and, when a command was extracted, `iocs` (download URLs, hosts and tools such as `wget` or `busybox`) to each record.
+
+# Tests
+
+```
+cd dilepis-image/dilepis
+python3 -m unittest discover -s tests
+```

@@ -3,9 +3,13 @@ services:
   dilepis:
     build: dilepis-image
     restart: always
+    # Keep in sync with the ports in dilepis-image/dilepis/config.json
     ports:
       - "80:80"
+      - "81:81"
       - "443:443"
+      - "8080:8080"
+      - "8443:8443"
       - "37215:37215"
     volumes:
       - /home/ubuntu/honeypot/logs:/dilepis/logs
