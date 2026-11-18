@@ -1,24 +1,13 @@
-from request import Request
-from detection.rules.rule import Rule
-from detection.report import Report, Veredict
+from detection.rules.rule import Rule, Route, Sample, ANY, FINGERPRINTING
 
 
-class Basic_http(Rule):
+class Basic(Rule):
 
-    title = "Basic HTTP"
-    exploit_ref = None
-    description = "Basic root request"
-    port = 80
-    https = False
-    banner = None
-
-    def parse_request(self, request: Request) -> Report:
-
-        report = Report()
-
-        if request.path != '/':
-            return
-
-        report.veredict = Veredict.FINGERPRINTING
-
-        return report
+    title = "Basic root request"
+    description = "Request to / on any port (scanners, crawlers, fingerprinting)"
+    tags = ('generic',)
+    routes = (Route(ANY, path='/', verdict=FINGERPRINTING),)
+    samples = (
+        Sample('GET', '/', expect=FINGERPRINTING),
+        Sample('HEAD', '/', port=443, expect=FINGERPRINTING),
+    )

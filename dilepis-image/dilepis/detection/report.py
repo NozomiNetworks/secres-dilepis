@@ -18,7 +18,7 @@ class Report:
     response_code: int = None
     response_text: bytes = None
     response_headers: dict = None
-    text = None
+    error = None
     port = None
 
     def get_dict(self) -> dict:
