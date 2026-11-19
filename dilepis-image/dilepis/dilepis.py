@@ -1,16 +1,20 @@
 import os
 import ssl
 import sys
+import html
 import json
+import argparse
 import threading
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 from request import Request
 from detection.engine import Engine
+from detection.rules.rule import Rule, Route, BAIT_DIR
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
-DEFAULT_PAGE_FILENAME = os.path.join(BASE_DIR, 'index.html')
+INDEX_TEMPLATE = BAIT_DIR / 'index.html'
+KEYWORDS_MARKER = b'<!--KEYWORDS-->'
 BANNER = """\n   _____\n /@     ~-.\n \\/ ___ .- |\n  //  //  @\n"""
 
 ERROR_PAGE = ('<html><head><title>%(code)d %(message)s</title></head>'
@@ -37,6 +41,7 @@ class Dilepis(BaseHTTPRequestHandler):
 
     timeout = 15  # Seconds; drops idle and slowloris-style clients
     error_message_format = ERROR_PAGE
+    server_override = None  # Per-response Server header set by a rule or bait
 
     def setup(self):
         if self.server.ssl_context is not None:
@@ -52,7 +57,7 @@ class Dilepis(BaseHTTPRequestHandler):
         raise AttributeError(name)
 
     def version_string(self) -> str:
-        return self.server.server_header
+        return self.server_override or self.server.server_header
 
     def log_message(self, format, *args):
         pass
@@ -78,6 +83,8 @@ class Dilepis(BaseHTTPRequestHandler):
         if isinstance(body, str):
             body = body.encode('latin-1')
 
+        # send_response() adds the Server header itself, so an override must go through version_string()
+        self.server_override = headers.pop('server', (None, None))[1]
         self.send_response(code)
         for name, value in headers.values():
             self.send_header(name, value)
@@ -143,9 +150,38 @@ def build_ssl_context(tls_config: dict) -> ssl.SSLContext:
     return context
 
 
+def render_index(rules: list[Rule]) -> bytes:
+    """Composite bait page: the template plus every rule's keywords, hidden for search-engine dorks."""
+    keywords = dict.fromkeys(keyword for rule in rules for keyword in rule.keywords)
+    spans = '\n'.join(f'<span>{html.escape(keyword)}</span>' for keyword in keywords)
+    return INDEX_TEMPLATE.read_bytes().replace(KEYWORDS_MARKER, spans.encode())
+
+
+def describe_route(route: Route) -> str:
+    methods = ','.join(route.methods) if route.methods else 'ANY'
+    matchers = [route.path or '',
+                f'{route.prefix}*' if route.prefix else '',
+                f'~{route.regex}' if route.regex else '',
+                f'*{route.contains}*' if route.contains else '',
+                '(+when)' if route.when else '']
+    return f'{methods:<8} {" ".join(m for m in matchers if m):<45} {route.verdict.name}'
+
+
+def print_inventory(rules: list[Rule]) -> None:
+    """What each rule detects and which bait files and keywords it owns."""
+    for rule in rules:
+        print(f'{rule.name}  [{rule.exploit_ref or "-"}]  {", ".join(rule.tags)}')
+        for route in type(rule).routes:  # Class-level routes, without the generated bait routes
+            print(f'  route     {describe_route(route)}')
+        for bait in rule.bait:
+            print(f'  bait      GET      {bait.path:<45} bait/{bait.file}')
+        if rule.keywords:
+            print(f'  keywords  {", ".join(rule.keywords)}')
+        print()
+
+
 def build_servers(config: dict, engine: Engine) -> list[HoneypotServer]:
-    with open(DEFAULT_PAGE_FILENAME, 'rb') as page_file:
-        default_page = page_file.read()
+    default_page = render_index(engine.rules)
 
     ssl_context = None
     if any(options.get('tls') for options in config['ports'].values()):
@@ -171,8 +207,16 @@ def build_servers(config: dict, engine: Engine) -> list[HoneypotServer]:
 
 
 def main():
-    info(BANNER)
+    parser = argparse.ArgumentParser(description='Dilepis HTTP honeypot')
+    parser.add_argument('--list', action='store_true', help='print rules with their routes, bait and keywords')
+    args = parser.parse_args()
+
     engine = Engine()
+    if args.list:
+        print_inventory(engine.rules)
+        return
+
+    info(BANNER)
     info(f'Loaded {len(engine.rules)} rules')
     servers = build_servers(load_config(), engine)
     if not servers:

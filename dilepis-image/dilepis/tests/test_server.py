@@ -13,6 +13,7 @@ from unittest import mock
 
 import dilepis
 from detection.engine import Engine
+from detection.rules.rule import Rule, Route, Resp, FINGERPRINTING
 
 SERVER_HEADER = 'Boa/0.94.14rc21'
 
@@ -79,7 +80,7 @@ class ServerTest(unittest.TestCase):
         response, data = self.call('POST', '/actuator/gateway/routes/x',
                                    body=b'{"filters":[{"args":{"value":"exec(\\"id\\").getInputStream"}}]}',
                                    headers={'Content-Type': 'application/json'})
-        self.assertEqual((response.status, data), (201, b''))
+        self.assertEqual((response.status, data), (201, b'Created'))
         self.assertEqual(self.published[0]['command'], '"id"')
         self.assertNotIn('response_text', self.published[0])
 
@@ -103,6 +104,33 @@ class ServerTest(unittest.TestCase):
             self.assertLess(time.monotonic() - started, 2)
         finally:
             idle.close()
+
+
+class ServerHeaderOverrideTest(unittest.TestCase):
+
+    def test_rule_can_override_server_header(self):
+        class Camera(Rule):
+            name = 'camera_test_rule'
+            routes = (Route('GET', path='/cam', verdict=FINGERPRINTING,
+                            response=Resp(body=b'cam', headers={'Server': 'App-webs/'})),)
+
+        server = dilepis.HoneypotServer(0, Engine([Camera()]), SERVER_HEADER, b'')
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+
+        def server_header(path):
+            conn = http.client.HTTPConnection('127.0.0.1', server.server_address[1], timeout=5)
+            conn.request('GET', path)
+            response = conn.getresponse()
+            response.read()
+            conn.close()
+            return response.getheaders()
+
+        with mock.patch.object(dilepis, 'publish'):
+            headers = server_header('/cam')
+            self.assertEqual([v for k, v in headers if k == 'Server'], ['App-webs/'])
+            self.assertEqual(dict(server_header('/other'))['Server'], SERVER_HEADER)
 
 
 class ConnectionCapTest(unittest.TestCase):

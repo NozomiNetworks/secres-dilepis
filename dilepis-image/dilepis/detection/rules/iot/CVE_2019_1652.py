@@ -16,6 +16,7 @@ class Cve_2019_1652(Rule):
               extract=Extract('form', 'common_name', regex=r"'\$\((.*)\)'"),
               response=Resp(body=EXPLOIT_OK_RESPONSE)),
     )
+    keywords = ('Cisco Small Business', 'RV320', 'RV325')
     samples = (
         Sample('POST', '/cgi-bin/userLogin.cgi', body='username=cisco&password=cisco', expect=LOGIN),
         Sample('POST', '/certificate_handle2.htm?type=4',

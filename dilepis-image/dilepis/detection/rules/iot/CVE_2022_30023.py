@@ -19,6 +19,7 @@ class Cve_2022_30023(Rule):
               extract=Extract('form', 'pingAddr', regex=r'^;?(.*)'),
               response=Resp(body=CMD_RESPONSE)),
     )
+    keywords = ('BroadBand Device Webserver', 'Tenda HG9')
     samples = (
         Sample('POST', '/boaform/admin/formLogin', body='username=admin&psd=admin', expect=LOGIN),
         Sample('POST', '/boaform/formPing',

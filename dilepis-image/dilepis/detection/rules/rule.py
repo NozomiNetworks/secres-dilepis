@@ -13,6 +13,8 @@ Rules that need more than a regex override `extract_command()` or `parse_request
 import re
 import base64
 import binascii
+import mimetypes
+from pathlib import Path
 from dataclasses import dataclass, KW_ONLY
 from typing import Callable
 from http.client import HTTPMessage
@@ -27,6 +29,8 @@ EXPLOITATION = Veredict.EXPLOITATION
 LOGIN = Veredict.LOGIN
 DISCARD = Veredict.DISCARD
 ERROR = Veredict.ERROR
+
+BAIT_DIR = Path(__file__).resolve().parents[2] / 'bait'
 
 FIELD_SOURCES = ('form', 'query', 'cookie')
 TEXT_SOURCES = ('path', 'unquoted_path', 'body', 'json', 'any')
@@ -163,6 +167,28 @@ class Route:
         return True
 
 
+@dataclass(frozen=True)
+class Bait:
+    """A fingerprint file a rule serves to attract scanners, read from bait/<file> at startup.
+
+    It becomes a GET/HEAD route after the rule's own routes, so a hit is logged as FINGERPRINTING
+    under the rule that owns it. Put a 'Server' entry in `headers` to imitate the device's web server.
+    """
+    path: str
+    file: str
+    _: KW_ONLY
+    code: int = 200
+    content_type: str = None
+    headers: dict = None
+
+    def route(self) -> Route:
+        content_type = self.content_type or mimetypes.guess_type(self.file)[0] or 'text/html'
+        headers = {'Content-Type': content_type, **(self.headers or {})}
+        body = (BAIT_DIR / self.file).read_bytes()
+        return Route(('GET', 'HEAD'), path=self.path, verdict=FINGERPRINTING,
+                     response=Resp(self.code, body, headers))
+
+
 def first_value(extracts: tuple, request: Request):
     for extract in extracts:
         value = extract.apply(request)
@@ -202,6 +228,12 @@ class Rule:
     ports: tuple = ANY   # Optional filter; rules see every port by default
     routes: tuple = ()
     samples: tuple = ()
+    bait: tuple = ()      # Bait files this rule serves (see Bait)
+    keywords: tuple = ()  # Strings hidden in the composite index page for search-engine dorks
+
+    def __init__(self):
+        # Bait routes go last so exploit routes on the same path win
+        self.routes = tuple(self.routes) + tuple(bait.route() for bait in self.bait)
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)

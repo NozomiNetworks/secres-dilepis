@@ -1,4 +1,4 @@
-from detection.rules.rule import Rule, Route, Extract, Resp, Sample, ANY, EXPLOITATION, DISCARD, ERROR
+from detection.rules.rule import Rule, Route, Extract, Resp, Sample, Bait, ANY, DISCARD, ERROR
 
 ROUTES_PREFIX = '/actuator/gateway/routes'
 GET_RESPONSE = b'{"filters": ["\'Permission denied"]}'
@@ -25,6 +25,8 @@ class Cve_2022_22947(Rule):
         Route('DELETE', prefix=ROUTES_PREFIX, verdict=DISCARD),
         Route(ANY, prefix='/actuator/gateway/refresh', verdict=DISCARD),
     )
+    bait = (Bait('/actuator', 'spring/actuator.json', content_type='application/vnd.spring-boot.actuator.v3+json'),)
+    keywords = ('Spring Cloud Gateway', 'Whitelabel Error Page')
     samples = (
         Sample('POST', '/actuator/gateway/routes/hacktest', body=SAMPLE_BODY,
                command='new String[]{"id"}'),
