@@ -15,10 +15,7 @@ docker-compose build --no-cache
 ```
 docker-compose up -d
 ```
-3. Add the next line to crontab
-```
-0 */2 * * * cp /home/ubuntu/honeypot/logs/dilepis.json /home/ubuntu/honeypot/logs/dilepis.json-$(date +"\%s") && > /home/ubuntu/honeypot/logs/dilepis.json
-```
+3. All the logs are dumped into `/dilepis/logs/dilepis.json`.
 
 # Configuration
 
