@@ -1,132 +1,236 @@
+import os
 import ssl
 import sys
+import html
 import json
+import argparse
 import threading
-from request import Request
-from detection import engine
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-DEFAULT_PAGE_FILENAME = 'index.html'
-HTTP_SERVER_PORT = 800
-HTTPS_SERVER_PORT = 4430
-# CERT_PATH = 'ssl/cert.pem'
-CERT_PATH = 'ssl/dlink_certificate.pem'
-# KEY_PEM_PATH = 'ssl/keyless.pem'
-KEY_PEM_PATH = 'ssl/dlink_key.pem'
+from request import Request
+from detection.engine import Engine
+from detection.rules.rule import Rule, Route, BAIT_DIR
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+CONFIG_PATH = os.path.join(BASE_DIR, 'config.json')
+INDEX_TEMPLATE = BAIT_DIR / 'index.html'
+KEYWORDS_MARKER = b'<!--KEYWORDS-->'
 BANNER = """\n   _____\n /@     ~-.\n \\/ ___ .- |\n  //  //  @\n"""
 
+ERROR_PAGE = ('<html><head><title>%(code)d %(message)s</title></head>'
+              '<body><h1>%(code)d %(message)s</h1></body></html>\n')
 
-class Response:
-    code: int
-    text: str
-    headers: dict
+_publish_lock = threading.Lock()
 
-    def __init__(self) -> None:
-        self.code = 200
-        self.headers = {
-            'Content-type': 'text/html'
-        }
 
-        with open(DEFAULT_PAGE_FILENAME, 'rb') as fi:
-            self.text = fi.read()
+def publish(data: dict) -> None:
+    """Write one detection as a JSON line on stdout. Thread-safe so lines never interleave."""
+    line = json.dumps(data, default=str)
+    with _publish_lock:
+        sys.stdout.write(line + '\n')
+        sys.stdout.flush()
+
+
+def info(message: str) -> None:
+    """Operational messages go to stderr so stdout stays pure JSON lines."""
+    print(message, file=sys.stderr, flush=True)
 
 
 class Dilepis(BaseHTTPRequestHandler):
-    def __init__(self, *args):
-        super(Dilepis, self).__init__(*args)
+    """Answers every HTTP method through `handle_method`."""
 
-    @staticmethod
-    def publisher(data: dict) -> None:
-        if 'response_text' in data:
-            # No needed for statistics and also JSON converter crashes when parsing the bytes
-            del (data['response_text'])
+    timeout = 15  # Seconds; drops idle and slowloris-style clients
+    error_message_format = ERROR_PAGE
+    server_override = None  # Per-response Server header set by a rule or bait
 
-        print(json.dumps(data))
-        sys.stdout.flush()
+    def setup(self):
+        if self.server.ssl_context is not None:
+            # Handshake runs here, in the worker thread, so a stalled client can't block accept()
+            self.request.settimeout(self.timeout)
+            self.request.do_handshake()
+        super().setup()
 
-    def prepare_response_headers(self, custom_response: Response) -> None:
-        self.send_response(custom_response.code)
-        for hk, hv in custom_response.headers.items():
-            self.send_header(hk, hv)
+    def __getattr__(self, name):
+        # BaseHTTPRequestHandler dispatches to do_<METHOD>; route every verb (PUT, OPTIONS, junk...) here
+        if name.startswith('do_'):
+            return self.handle_method
+        raise AttributeError(name)
+
+    def version_string(self) -> str:
+        return self.server_override or self.server.server_header
+
+    def log_message(self, format, *args):
+        pass
+
+    def handle_method(self) -> None:
+        request = Request.from_handler(self)
+        code = 200
+        headers = {'content-type': ('Content-Type', 'text/html')}
+        body = self.server.default_page
+
+        for detection in self.server.engine.scan(request):
+            # If several rules answer (unlikely), the last one wins
+            # Bytes are not JSON serializable and the body is not needed in the logs
+            response_text = detection.pop('response_text', None)
+            if response_text is not None:
+                body = response_text
+            if detection.get('response_code'):
+                code = detection['response_code']
+            for name, value in (detection.get('response_headers') or {}).items():
+                headers[name.lower()] = (name, value)
+            publish(detection)
+
+        if isinstance(body, str):
+            body = body.encode('latin-1')
+
+        # send_response() adds the Server header itself, so an override must go through version_string()
+        self.server_override = headers.pop('server', (None, None))[1]
+        self.send_response(code)
+        for name, value in headers.values():
+            self.send_header(name, value)
+        self.send_header('Content-Length', str(len(body)))
         self.end_headers()
+        if self.command != 'HEAD':
+            self.wfile.write(body)
 
-    def process_request(self, request_type: str) -> Response:
-        request = Request(self, request_type)
-        resp = Response()
-        for detection in self.server.detector.scan(request):
-            # If multiple response_text are returned (unlikely), only last one is used
-            custom_text = detection.get('response_text', None)
-            if custom_text:
-                resp.text = custom_text
 
-            custom_code = detection.get('response_code', None)
-            if custom_code:
-                resp.code = custom_code
+class HoneypotServer(ThreadingHTTPServer):
 
-            custom_headers = detection.get('response_headers', None)
-            if custom_headers:
-                resp.headers.update(custom_headers)
+    daemon_threads = True
+    request_queue_size = 128
 
-            self.publisher(detection)
+    def __init__(self, port: int, engine: Engine, server_header: str, default_page: bytes,
+                 ssl_context: ssl.SSLContext = None, max_connections: int = 256):
+        self.engine = engine
+        self.server_header = server_header
+        self.default_page = default_page
+        self.ssl_context = ssl_context
+        self.tls = ssl_context is not None
+        self._slots = threading.BoundedSemaphore(max_connections)
+        super().__init__(('', port), Dilepis)
 
-        return resp
+    def get_request(self):
+        sock, address = super().get_request()
+        if self.ssl_context is not None:
+            sock = self.ssl_context.wrap_socket(sock, server_side=True, do_handshake_on_connect=False)
+        return sock, address
 
-    # noinspection PyPep8Naming
-    def do_HEAD(self):
-        self.process_request('HEAD')
-        self.prepare_response_headers()
+    def process_request(self, request, client_address):
+        # Over the cap, drop the connection instead of queueing threads without limit
+        if not self._slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self._slots.release()
+            raise
 
-    # noinspection PyPep8Naming
-    def do_GET(self):
-        custom_resp = self.process_request('GET')
-        self.prepare_response_headers(custom_resp)
-        self.wfile.write(custom_resp.text)
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
 
-    # noinspection PyPep8Naming
-    def do_POST(self):
-        custom_resp = self.process_request('POST')
-        self.prepare_response_headers(custom_resp)
-        self.wfile.write(custom_resp.text)
+    def handle_error(self, request, client_address):
+        error = sys.exc_info()[1]
+        if isinstance(error, OSError):  # Resets, timeouts and TLS failures are normal Internet noise
+            return
+        info(f'[!] Unexpected error with {client_address[0]}: {error!r}')
 
-    # noinspection PyPep8Naming
-    def do_DELETE(self):
-        custom_resp = self.process_request('DELETE')
-        self.prepare_response_headers(custom_resp)
-        self.wfile.write(custom_resp.text)
+
+def load_config(path: str = CONFIG_PATH) -> dict:
+    with open(path) as config_file:
+        return json.load(config_file)
+
+
+def build_ssl_context(tls_config: dict) -> ssl.SSLContext:
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(os.path.join(BASE_DIR, tls_config['cert']), os.path.join(BASE_DIR, tls_config['key']))
+    return context
+
+
+def render_index(rules: list[Rule]) -> bytes:
+    """Composite bait page: the template plus every rule's keywords, hidden for search-engine dorks."""
+    keywords = dict.fromkeys(keyword for rule in rules for keyword in rule.keywords)
+    spans = '\n'.join(f'<span>{html.escape(keyword)}</span>' for keyword in keywords)
+    return INDEX_TEMPLATE.read_bytes().replace(KEYWORDS_MARKER, spans.encode())
+
+
+def describe_route(route: Route) -> str:
+    methods = ','.join(route.methods) if route.methods else 'ANY'
+    matchers = [route.path or '',
+                f'{route.prefix}*' if route.prefix else '',
+                f'~{route.regex}' if route.regex else '',
+                f'*{route.contains}*' if route.contains else '',
+                '(+when)' if route.when else '']
+    return f'{methods:<8} {" ".join(m for m in matchers if m):<45} {route.verdict.name}'
+
+
+def print_inventory(rules: list[Rule]) -> None:
+    """What each rule detects and which bait files and keywords it owns."""
+    for rule in rules:
+        print(f'{rule.name}  [{rule.exploit_ref or "-"}]  {", ".join(rule.tags)}')
+        for route in type(rule).routes:  # Class-level routes, without the generated bait routes
+            print(f'  route     {describe_route(route)}')
+        for bait in rule.bait:
+            print(f'  bait      GET      {bait.path:<45} bait/{bait.file}')
+        if rule.keywords:
+            print(f'  keywords  {", ".join(rule.keywords)}')
+        print()
+
+
+def build_servers(config: dict, engine: Engine) -> list[HoneypotServer]:
+    default_page = render_index(engine.rules)
+
+    ssl_context = None
+    if any(options.get('tls') for options in config['ports'].values()):
+        try:
+            ssl_context = build_ssl_context(config['tls'])
+        except (OSError, ssl.SSLError, KeyError) as why:
+            info(f'[!] TLS disabled, cannot load certificate: {why}')
+
+    servers = []
+    for port, options in config['ports'].items():
+        tls = bool(options.get('tls'))
+        if tls and ssl_context is None:
+            continue
+        try:
+            server = HoneypotServer(int(port), engine, config['server_header'], default_page,
+                                    ssl_context if tls else None, config.get('max_connections', 256))
+        except OSError as why:
+            info(f'[!] Cannot listen on port {port}: {why}')
+            continue
+        info(f'Starting HTTP{"S" if tls else ""} server at port {port}')
+        servers.append(server)
+    return servers
 
 
 def main():
+    parser = argparse.ArgumentParser(description='Dilepis HTTP honeypot')
+    parser.add_argument('--list', action='store_true', help='print rules with their routes, bait and keywords')
+    args = parser.parse_args()
 
-    # print(BANNER)
-    detector = engine.Engine()
-    threads = []
+    engine = Engine()
+    if args.list:
+        print_inventory(engine.rules)
+        return
 
-    # ? What happens if one port has rules for HTTP and HTTPS?
-    for port, https in detector.list_ports_https():
-        print(f'\nStarting HTTP{"S" if https else ""} server at port {port}')
-        sys.stdout.flush()
+    info(BANNER)
+    info(f'Loaded {len(engine.rules)} rules')
+    servers = build_servers(load_config(), engine)
+    if not servers:
+        sys.exit('No server could be started')
 
-        httpd = HTTPServer(('', port), Dilepis)
-        httpd.detector = engine.Engine(port)
-        if https:
-            httpd.socket = ssl.wrap_socket(httpd.socket, keyfile=KEY_PEM_PATH, certfile=CERT_PATH, server_side=True)
-
-        new_thread = threading.Thread(target=httpd.serve_forever, daemon=True)
-        new_thread.start()
-        threads.append(new_thread)
+    threads = [threading.Thread(target=server.serve_forever, daemon=True) for server in servers]
+    for thread in threads:
+        thread.start()
 
     try:
         for thread in threads:
             thread.join()
-
     except KeyboardInterrupt:
-        print('bye bye little reptile')
-
-    # print('Starting HTTPS server at port %s' % HTTPS_SERVER_PORT)
-    # sys.stdout.flush()
-    # httpsd = HTTPServer(('', HTTPS_SERVER_PORT), Dilepis)
-    # httpsd.socket = ssl.wrap_socket(httpsd.socket, keyfile=KEY_PEM_PATH, certfile=CERT_PATH, server_side=True)
-    # httpsd.serve_forever()
+        info('bye bye little reptile')
 
 
 if __name__ == '__main__':

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+<soap:Body>
+<GetDeviceSettingsResponse xmlns="http://purenetworks.com/HNAP1/">
+<GetDeviceSettingsResult>OK</GetDeviceSettingsResult>
+<Type>GatewayWithWiFi</Type>
+<DeviceName>D-Link DIR-820L</DeviceName>
+<VendorName>D-Link</VendorName>
+<ModelDescription>Wireless AC1000 Dual Band Cloud Router</ModelDescription>
+<ModelName>DIR-820L</ModelName>
+<FirmwareVersion>1.05B03</FirmwareVersion>
+<PresentationURL>/</PresentationURL>
+<SOAPActions>
+<string>http://purenetworks.com/HNAP1/GetDeviceSettings</string>
+<string>http://purenetworks.com/HNAP1/Login</string>
+<string>http://purenetworks.com/HNAP1/GetWanSettings</string>
+<string>http://purenetworks.com/HNAP1/GetWLanRadioSettings</string>
+</SOAPActions>
+</GetDeviceSettingsResponse>
+</soap:Body>
+</soap:Envelope>

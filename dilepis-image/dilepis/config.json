@@ -1,0 +1,16 @@
+{
+  "server_header": "Boa/0.94.14rc21",
+  "max_connections": 256,
+  "ports": {
+    "80": {},
+    "81": {},
+    "443": {"tls": true},
+    "8080": {},
+    "8443": {"tls": true},
+    "37215": {}
+  },
+  "tls": {
+    "cert": "ssl/dlink_certificate.pem",
+    "key": "ssl/dlink_key.pem"
+  }
+}
