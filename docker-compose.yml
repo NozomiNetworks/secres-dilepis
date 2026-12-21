@@ -11,5 +11,4 @@ services:
       - "8443:8443"
       - "37215:37215"
     volumes:
-      - /home/ubuntu/honeypot/logs:/dilepis/logs
-      #- ./logs:/dilepis/logs
+      - ./logs:/dilepis/logs
