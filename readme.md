@@ -67,3 +67,7 @@ class Cve_2023_25280(Rule):
 cd dilepis-image/dilepis
 python3 -m unittest discover -s tests
 ```
+
+# License
+
+Released under the [BSD 3-Clause License](LICENSE).
