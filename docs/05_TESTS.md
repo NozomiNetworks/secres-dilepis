@@ -1,8 +1,7 @@
 # Tests
 
 ```sh
-cd dilepis-image/dilepis
-python3 -m unittest discover -s tests
+python3 -m unittest discover -s tests -t .
 ```
 
 ## What the tests enforce
