@@ -28,7 +28,7 @@ For development you can also run it directly: `python3 dilepis.py` from `src`.
 
 # Documentation
 
-| | |
+| Document | Covers |
 |---|---|
 | [Configuration](docs/01_CONFIGURATION.md) | Ports, TLS, the `Server` header, log output, running with and without Docker. |
 | [Writing rules](docs/02_WRITING_RULES.md) | The rule format: routes, extracts, verdicts and custom overrides. |
