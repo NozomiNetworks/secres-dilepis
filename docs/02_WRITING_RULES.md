@@ -1,6 +1,6 @@
 # Writing rules
 
-Rules live in `dilepis-image/dilepis/detection/rules/<generic|iot|ot|edge>/`, one file per rule. They are discovered automatically at startup: every `Rule` subclass in the package is loaded and instantiated.
+Rules live in `src/detection/rules/<generic|iot|ot|edge>/`, one file per rule. They are discovered automatically at startup: every `Rule` subclass in the package is loaded and instantiated.
 
 A rule lists `routes`. The first route that matches the request decides the verdict, what to extract and what to answer.
 

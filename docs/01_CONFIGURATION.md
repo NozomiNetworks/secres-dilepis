@@ -1,6 +1,6 @@
 # Configuration
 
-Dilepis is configured in `dilepis-image/dilepis/config.json`. There is nothing else to edit for a basic deployment.
+Dilepis is configured in `src/config.json`. There is nothing else to edit for a basic deployment.
 
 ```json
 {
@@ -52,7 +52,7 @@ The container restarts the Python process automatically if it crashes.
 
 ## Running without Docker
 
-For development, run it directly from `dilepis-image/dilepis`:
+For development, run it directly from `src`:
 
 ```sh
 python3 dilepis.py
