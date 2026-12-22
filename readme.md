@@ -18,13 +18,13 @@ docker-compose build --no-cache
 docker-compose up -d
 ```
 
-That's it. The honeypot listens on the ports defined in `dilepis-image/dilepis/config.json` (80, 81, 443/TLS, 8080, 8443/TLS, 37215 by default) and appends every detection to `/dilepis/logs/dilepis.json`, one JSON line per event:
+That's it. The honeypot listens on the ports defined in `src/config.json` (80, 81, 443/TLS, 8080, 8443/TLS, 37215 by default) and appends every detection to `/dilepis/logs/dilepis.json`, one JSON line per event:
 
 ```json
 {"veredict": "EXPLOITATION", "rule": "CVE_2023_25280", "command": ";id;", ...}
 ```
 
-For development you can also run it directly: `python3 dilepis.py` from `dilepis-image/dilepis`.
+For development you can also run it directly: `python3 dilepis.py` from `src`.
 
 # Documentation
 

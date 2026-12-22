@@ -11,7 +11,7 @@ class Cve_2023_25280(Rule):
 
 ## Bait files
 
-`Bait(path, file, code=200, content_type=None, headers=None)` serves `dilepis-image/dilepis/bait/<file>` on GET/HEAD `path`. The hit is logged as `FINGERPRINTING` under the owning rule.
+`Bait(path, file, code=200, content_type=None, headers=None)` serves `src/bait/<file>` on GET/HEAD `path`. The hit is logged as `FINGERPRINTING` under the owning rule.
 
 - Bait routes are checked after the rule's own routes, so an exploit route on the same path wins.
 - A `Server` entry in `headers` replaces the global `Server` header for that response.
