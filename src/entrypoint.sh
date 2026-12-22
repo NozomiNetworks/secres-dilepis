@@ -1,6 +1,5 @@
 #!/bin/bash
 
-cd dilepis
 while true
 do
   printf "%s Starting dilepis honeypot\n" "$(date +'%Y-%m-%d %H:%M:%S')"
