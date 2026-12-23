@@ -41,8 +41,8 @@ DECODERS = (None, 'url', 'base64')
 class Resp:
     """Canned response. `body=None` keeps the default page; `b''` sends an empty body."""
     code: int = 200
-    body: bytes = None
-    headers: dict = None
+    body: bytes | None = None
+    headers: dict | None = None
 
 
 @dataclass(frozen=True)
@@ -57,10 +57,10 @@ class Extract:
     decode: None | 'url' | 'base64', applied to the extracted value.
     """
     source: str
-    key: str = None
+    key: str | None = None
     _: KW_ONLY
-    regex: str = None
-    decode: str = None
+    regex: str | None = None
+    decode: str | None = None
 
     def __post_init__(self):
         if self.source not in FIELD_SOURCES + TEXT_SOURCES and not self.source.startswith('header:'):
@@ -74,6 +74,7 @@ class Extract:
         is_field = self.source in FIELD_SOURCES
         pattern = self.regex if is_field else self.key
         for text in self._texts(request):
+            value: str | None
             if pattern is None:
                 value = text
             else:
@@ -88,11 +89,11 @@ class Extract:
 
     def _texts(self, request: Request) -> list[str]:
         if self.source == 'form':
-            return request.form.get(self.key, [])
+            return request.form.get(self.key or '', [])
         if self.source == 'query':
-            return request.query.get(self.key, [])
+            return request.query.get(self.key or '', [])
         if self.source == 'cookie':
-            return request.cookies.get(self.key, [])
+            return request.cookies.get(self.key or '', [])
         if self.source == 'json':
             return request.json_strings
         if self.source == 'any':
@@ -102,7 +103,7 @@ class Extract:
         return [getattr(request, self.source)]
 
 
-def _decode(value: str, decoder: str) -> str:
+def _decode(value: str, decoder: str | None) -> str:
     if decoder == 'url':
         return unquote_plus(value, encoding='latin-1')
     if decoder == 'base64':
@@ -131,19 +132,19 @@ class Route:
     extract / user / password: one Extract or a tuple tried in order (first non-empty wins)
     no_command: verdict to use when `extract` finds nothing
     """
-    methods: tuple = ANY
+    methods: str | tuple | None = ANY
     _: KW_ONLY
-    path: str = None
-    prefix: str = None
-    regex: str = None
-    contains: str = None
-    when: Callable = None
+    path: str | None = None
+    prefix: str | None = None
+    regex: str | None = None
+    contains: str | None = None
+    when: Callable | None = None
     verdict: Veredict = EXPLOITATION
-    extract: tuple = None
-    user: tuple = None
-    password: tuple = None
-    no_command: Veredict = None
-    response: Resp = None
+    extract: Extract | tuple | None = None
+    user: Extract | tuple | None = None
+    password: Extract | tuple | None = None
+    no_command: Veredict | None = None
+    response: Resp | None = None
 
     def __post_init__(self):
         methods = tuple(m.upper() for m in _as_tuple(self.methods))
@@ -178,8 +179,8 @@ class Bait:
     file: str
     _: KW_ONLY
     code: int = 200
-    content_type: str = None
-    headers: dict = None
+    content_type: str | None = None
+    headers: dict | None = None
 
     def route(self) -> Route:
         content_type = self.content_type or mimetypes.guess_type(self.file)[0] or 'text/html'
@@ -204,10 +205,10 @@ class Sample:
     path: str
     _: KW_ONLY
     body: str = ''
-    headers: dict = None
+    headers: dict | None = None
     port: int = 80
     expect: Veredict = EXPLOITATION
-    command: str = None
+    command: str | None = None
 
     def build(self) -> Request:
         headers = HTTPMessage()
@@ -220,12 +221,12 @@ class Sample:
 class Rule:
 
     name: str            # Defaults to the module file name; used as `rule` in the logs
-    cve = None           # 'CVE-...' or a tuple of them
-    title: str = None    # Defaults to the CVE id(s)
-    exploit_ref = None   # Defaults to the CVE id(s); set it for exploits without a CVE
+    cve: str | tuple | None = None   # 'CVE-...' or a tuple of them
+    title: str | None = None    # Defaults to the CVE id(s)
+    exploit_ref: str | None = None   # Defaults to the CVE id(s); set it for exploits without a CVE
     description = ''
     tags: tuple = ()     # kev, iot, ot, edge, generic, rce, info
-    ports: tuple = ANY   # Optional filter; rules see every port by default
+    ports: tuple | None = ANY   # Optional filter; rules see every port by default
     routes: tuple = ()
     samples: tuple = ()
     bait: tuple = ()      # Bait files this rule serves (see Bait)
@@ -245,14 +246,14 @@ class Rule:
         if 'title' not in cls.__dict__:
             cls.title = cve or cls.__name__
 
-    def parse_request(self, request: Request) -> Report:
+    def parse_request(self, request: Request) -> Report | None:
         for route in self.routes:
             if route.matches(request):
                 return self.build_report(request, route)
         return None
 
     def extract_command(self, request: Request, route: Route):
-        return first_value(route.extract, request)
+        return first_value(_as_tuple(route.extract), request)
 
     def build_report(self, request: Request, route: Route) -> Report:
         report = Report()
@@ -266,8 +267,8 @@ class Rule:
                 report.veredict = route.no_command
 
         if route.user or route.password:
-            report.user = first_value(route.user, request) or ''
-            report.password = first_value(route.password, request) or ''
+            report.user = first_value(_as_tuple(route.user), request) or ''
+            report.password = first_value(_as_tuple(route.password), request) or ''
 
         if route.response is not None:
             report.response_code = route.response.code

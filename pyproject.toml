@@ -1,0 +1,26 @@
+[project]
+name = "dilepis"
+version = "0.1.0"
+description = "HTTP honeypot for IoT, OT and edge devices"
+license = "BSD-3-Clause"
+requires-python = ">=3.14,<4.0"
+
+[tool.poetry]
+package-mode = false
+
+[tool.poetry.group.dev.dependencies]
+ruff = "0.16.9"
+mypy = "2.5.0"
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+preview = true
+select = ["E", "F", "W"]
+ignore = ["E226", "E241", "E242"]
+
+[tool.mypy]
+files = ["src", "tests"]
+mypy_path = "src"
+explicit_package_bases = true
