@@ -17,17 +17,17 @@ class Cve_2023_25280(Rule):
 
 ## Rule attributes
 
-| Attribute | Purpose |
-|---|---|
-| `cve` | `'CVE-...'` or a tuple of them. |
-| `title` | Short title for the log record. Defaults to the CVE id(s). |
-| `description` | What the rule detects. |
-| `exploit_ref` | Reference written to the log for `EXPLOITATION` verdicts. Defaults to the CVE id(s); set it for exploits without a CVE. |
-| `tags` | Copied into every record, e.g. `('kev', 'iot', 'rce')`. |
-| `ports` | Optional port filter, e.g. `ports=(80, 8080)`. By default a rule sees every port. |
-| `routes` | Matchers, checked in order. |
-| `samples` | Real-world requests replayed by the tests. At least one is required. |
-| `bait`, `keywords` | See [03_BAIT.md](03_BAIT.md). |
+| Attribute          | Purpose                                                                                                                 |
+|--------------------|-------------------------------------------------------------------------------------------------------------------------|
+| `cve`              | `'CVE-...'` or a tuple of them.                                                                                         |
+| `title`            | Short title for the log record. Defaults to the CVE id(s).                                                              |
+| `description`      | What the rule detects.                                                                                                  |
+| `exploit_ref`      | Reference written to the log for `EXPLOITATION` verdicts. Defaults to the CVE id(s); set it for exploits without a CVE. |
+| `tags`             | Copied into every record, e.g. `('kev', 'iot', 'rce')`.                                                                 |
+| `ports`            | Optional port filter, e.g. `ports=(80, 8080)`. By default a rule sees every port.                                       |
+| `routes`           | Matchers, checked in order.                                                                                             |
+| `samples`          | Real-world requests replayed by the tests. At least one is required.                                                    |
+| `bait`, `keywords` | See [03_BAIT.md](03_BAIT.md).                                                                                           |
 
 `name` (used as `rule` in the logs) defaults to the module file name.
 
@@ -35,13 +35,13 @@ class Cve_2023_25280(Rule):
 
 `Route` combines request matchers with the report to build and the answer to send. All given matchers must hold.
 
-| Matcher | Matches |
-|---|---|
-| `path` | Exact path, without query string. |
-| `prefix` | Raw path (with query) starts with this. |
-| `regex` | `re.search` on the raw path (with query). |
-| `contains` | Substring of the URL-decoded path. |
-| `when` | Any predicate, `lambda request: bool`. |
+| Matcher    | Matches                                   |
+|------------|-------------------------------------------|
+| `path`     | Exact path, without query string.         |
+| `prefix`   | Raw path (with query) starts with this.   |
+| `regex`    | `re.search` on the raw path (with query). |
+| `contains` | Substring of the URL-decoded path.        |
+| `when`     | Any predicate, `lambda request: bool`.    |
 
 Optional fields:
 
