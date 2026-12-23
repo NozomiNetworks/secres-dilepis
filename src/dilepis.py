@@ -41,7 +41,8 @@ class Dilepis(BaseHTTPRequestHandler):
 
     timeout = 15  # Seconds; drops idle and slowloris-style clients
     error_message_format = ERROR_PAGE
-    server_override = None  # Per-response Server header set by a rule or bait
+    server_override: str | None = None  # Per-response Server header set by a rule or bait
+    server: 'HoneypotServer'
 
     def setup(self):
         if self.server.ssl_context is not None:
@@ -100,7 +101,7 @@ class HoneypotServer(ThreadingHTTPServer):
     request_queue_size = 128
 
     def __init__(self, port: int, engine: Engine, server_header: str, default_page: bytes,
-                 ssl_context: ssl.SSLContext = None, max_connections: int = 256):
+                 ssl_context: ssl.SSLContext | None = None, max_connections: int = 256):
         self.engine = engine
         self.server_header = server_header
         self.default_page = default_page
@@ -183,7 +184,7 @@ def print_inventory(rules: list[Rule]) -> None:
 def build_servers(config: dict, engine: Engine) -> list[HoneypotServer]:
     default_page = render_index(engine.rules)
 
-    ssl_context = None
+    ssl_context: ssl.SSLContext | None = None
     if any(options.get('tls') for options in config['ports'].values()):
         try:
             ssl_context = build_ssl_context(config['tls'])

@@ -13,8 +13,8 @@ class Request:
 
     headers: HTTPMessage
 
-    def __init__(self, request_type: str, path: str, headers: HTTPMessage = None, body: str = '',
-                 client_ip: str = '', dst_port: int = None, tls: bool = False,
+    def __init__(self, request_type: str, path: str, headers: HTTPMessage | None = None, body: str = '',
+                 client_ip: str = '', dst_port: int | None = None, tls: bool = False,
                  body_truncated: bool = False) -> None:
         self.request_type = request_type.upper()
         self.path = path
@@ -92,7 +92,7 @@ class Request:
 
     @cached_property
     def cookies(self) -> dict[str, list[str]]:
-        found = {}
+        found: dict[str, list[str]] = {}
         for header in self.headers.get_all('Cookie') or []:
             for part in header.split(';'):
                 name, sep, value = part.strip().partition('=')
@@ -124,8 +124,8 @@ def read_body(rfile, headers: HTTPMessage) -> tuple[bytes, bool]:
             return _read_chunked(rfile)
 
         try:
-            length = int(headers.get('Content-Length'))
-        except (TypeError, ValueError):
+            length = int(headers.get('Content-Length') or 0)
+        except ValueError:
             return b'', False
         if length <= 0:
             return b'', False

@@ -21,12 +21,12 @@ Dilepis is configured in `src/config.json`. There is nothing else to edit for a 
 }
 ```
 
-| Key | What it does |
-|---|---|
-| `ports` | One entry per listening port. Empty options run plain HTTP; `{"tls": true}` runs HTTPS. |
-| `tls` | Paths (relative to the `dilepis/` directory) of the certificate and key shared by all TLS ports. |
-| `server_header` | The `Server` header sent by default. Rules and bait can override it per response. |
-| `max_connections` | Cap on concurrent connections per port. Extra connections are dropped, not queued. |
+| Key               | What it does                                                                                     |
+|-------------------|--------------------------------------------------------------------------------------------------|
+| `ports`           | One entry per listening port. Empty options run plain HTTP; `{"tls": true}` runs HTTPS.          |
+| `tls`             | Paths (relative to the `dilepis/` directory) of the certificate and key shared by all TLS ports. |
+| `server_header`   | The `Server` header sent by default. Rules and bait can override it per response.                |
+| `max_connections` | Cap on concurrent connections per port. Extra connections are dropped, not queued.               |
 
 Every port runs a threaded server and every rule is checked on every port. Any port added to the config must also be published in `docker-compose.yml`:
 
@@ -42,8 +42,7 @@ If the certificate or key cannot be loaded, TLS ports are skipped and the honeyp
 ## Running
 
 ```sh
-docker-compose build --no-cache
-docker-compose up -d
+make up
 ```
 
 Detections are appended to `/dilepis/logs/dilepis.json` (mounted as a volume in `docker-compose.yml`). One JSON line per detection. Startup and error messages go to stderr, so they show up in `docker logs` but never pollute the JSON file.

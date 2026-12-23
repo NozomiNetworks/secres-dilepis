@@ -14,8 +14,7 @@ Based on [Alexey Kleymenov's Super Simple HTTP Honeypot](https://github.com/alex
 # Getting started
 
 ```sh
-docker-compose build --no-cache
-docker-compose up -d
+make up
 ```
 
 That's it. The honeypot listens on the ports defined in `src/config.json` (80, 81, 443/TLS, 8080, 8443/TLS, 37215 by default) and appends every detection to `/dilepis/logs/dilepis.json`, one JSON line per event:
@@ -24,17 +23,21 @@ That's it. The honeypot listens on the ports defined in `src/config.json` (80, 8
 {"veredict": "EXPLOITATION", "rule": "CVE_2023_25280", "command": ";id;", ...}
 ```
 
-For development you can also run it directly: `python3 dilepis.py` from `src`.
+Follow the detections live with `make logs`, stop the stack with `make down`.
+
+# Development
+
+`make install` once, then `make check` runs what CI runs: ruff, mypy and the tests. To iterate quickly, run the honeypot directly: `python3 dilepis.py` from `src`. You need Python ≥3.14 and [poetry](https://python-poetry.org).
 
 # Documentation
 
-| Document | Covers |
-|---|---|
+| Document                                  | Covers                                                                        |
+|-------------------------------------------|-------------------------------------------------------------------------------|
 | [Configuration](docs/01_CONFIGURATION.md) | Ports, TLS, the `Server` header, log output, running with and without Docker. |
-| [Writing rules](docs/02_WRITING_RULES.md) | The rule format: routes, extracts, verdicts and custom overrides. |
-| [Bait](docs/03_BAIT.md) | Fingerprint pages and search-engine keywords that attract scanners. |
-| [Logs](docs/04_LOGS.md) | Record fields, verdicts and IOCs. |
-| [Tests](docs/05_TESTS.md) | Running the test suite and the guarantees it enforces. |
+| [Writing rules](docs/02_WRITING_RULES.md) | The rule format: routes, extracts, verdicts and custom overrides.             |
+| [Bait](docs/03_BAIT.md)                   | Fingerprint pages and search-engine keywords that attract scanners.           |
+| [Logs](docs/04_LOGS.md)                   | Record fields, verdicts and IOCs.                                             |
+| [Tests](docs/05_TESTS.md)                 | Running the test suite and the guarantees it enforces.                        |
 
 # License
 

@@ -1,0 +1,44 @@
+---
+# MegaLinter is the polyglot gate: secrets, Dockerfile, YAML, shell, markdown.
+# The Python gate is ruff + mypy, run in CI with versions pinned by poetry.lock
+# (.github/workflows/ci.yml), so every PYTHON_* linter is off here, and the
+# vulnerability scanners are off because Dependabot already reports CVEs.
+
+VALIDATE_ALL_CODEBASE: true
+APPLY_FIXES: none
+DEFAULT_BRANCH: main
+SHOW_ELAPSED_TIME: true
+FILEIO_REPORTER: false
+
+DISABLE:
+  - SPELL # noisy on technical prose / identifiers
+  - COPYPASTE # duplicate-code detector; not useful for this codebase
+
+DISABLE_LINTERS:
+  # Python is delegated to ruff + mypy in CI (ci.yml)
+  - PYTHON_RUFF
+  - PYTHON_RUFF_FORMAT
+  - PYTHON_MYPY
+  - PYTHON_FLAKE8
+  - PYTHON_BLACK
+  - PYTHON_ISORT
+  - PYTHON_PYLINT
+  - PYTHON_PYRIGHT
+  - PYTHON_BANDIT
+  # Vulnerability scanning duplicates Dependabot alerts
+  - REPOSITORY_TRIVY
+  - REPOSITORY_GRYPE # grype also fails to hydrate its DB in megalinter v9
+  - REPOSITORY_CHECKOV
+  - REPOSITORY_DEVSKIM # too many false positives
+  - REPOSITORY_SYFT # syft panics (Go runtime crash) in the megalinter v10 image; re-enable once fixed upstream
+  # Noisy or conflicting:
+  - ACTION_ACTIONLINT # mostly noisy
+  - YAML_PRETTIER # conflicts with yamllint and reformats generated lockfiles
+  - YAML_V8R # schema false positives on workflows and this file itself
+  - JSON_PRETTIER # reformats data JSON; jsonlint + v8r remain the JSON gate
+  - HTML_DJLINT # bait/ is the deception surface: sloppy HTML imitating cheap device firmware is a feature
+
+REPOSITORY_SECRETLINT_ARGUMENTS: --secretlintignore .secretlintignore
+# DL3008 wants apt packages pinned to exact versions; pinning rsync and
+# openssh-client would freeze them to today's versions and add upgrade churn.
+DOCKERFILE_HADOLINT_ARGUMENTS: --ignore DL3008

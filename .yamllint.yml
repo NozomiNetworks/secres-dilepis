@@ -1,0 +1,12 @@
+# MegaLinter fails on yamllint warnings too, and these rules are style-only for
+# workflow files: line-length, truthy (`on:` keys), comments spacing, flow-style
+# brackets, document-start.
+extends: default
+
+rules:
+  truthy: disable
+  line-length: disable
+  comments: disable
+  brackets: disable
+  comments-indentation: disable
+  document-start: disable

@@ -27,7 +27,7 @@ def load_rules() -> list[Rule]:
 
 class Engine:
 
-    def __init__(self, rules: list[Rule] = None):
+    def __init__(self, rules: list[Rule] | None = None):
         self.rules = load_rules() if rules is None else rules
         self.fallback = Unknown()
 
